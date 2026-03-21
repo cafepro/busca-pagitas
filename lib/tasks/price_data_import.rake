@@ -6,8 +6,7 @@
 
 namespace :price_data do
   # Fewer DB round-trips; GC between batches helps small VPS containers (MITMA XLS is memory-heavy in Roo).
-  MITMA_UPSERT_BATCH_SIZE   = Integer(ENV.fetch("PRICE_IMPORT_MITMA_BATCH", "400"))
-  SERPAVI_UPSERT_BATCH_SIZE = Integer(ENV.fetch("PRICE_IMPORT_SERPAVI_BATCH", "400"))
+  MITMA_UPSERT_BATCH_SIZE = Integer(ENV.fetch("PRICE_IMPORT_MITMA_BATCH", "400"))
 
   MITMA_SOURCES = {
     # Free-housing appraised values — municipalities >25k inhabitants (MITMA/Fomento)
@@ -15,13 +14,6 @@ namespace :price_data do
     # Updated quarterly. Province+name based, no INE municipality codes.
     download_url: "https://apps.fomento.gob.es/BoletinOnline2/sedal/35103500.XLS",
     local_path: Rails.root.join("db/price_data/mitma_precios_municipios.xls")
-  }.freeze
-
-  SERPAVI_SOURCES = {
-    # Spanish national rental index database (MIVAU CDN)
-    # Wide-format XLSX: one row per municipality, columns per year (suffix _11.._23).
-    download_url: "https://cdn.mivau.gob.es/portal-web-mivau/vivienda/serpavi/2025-09-10_bd_SERPAVI_2011-2023.xlsx",
-    local_path: Rails.root.join("db/price_data/serpavi_precios.xlsx")
   }.freeze
 
   # Province name (as it appears in MITMA files) → 2-digit INE province code.
@@ -200,123 +192,39 @@ namespace :price_data do
 
   # ─── SERPAVI ──────────────────────────────────────────────────────────────
 
-  desc "Import SERPAVI rental reference prices per municipality (auto-downloads if needed)"
+  desc "Import SERPAVI rental reference prices (synchronous; single long-running process)"
   task import_serpavi: :environment do
-    path = SERPAVI_SOURCES[:local_path]
-    download_if_needed(SERPAVI_SOURCES[:download_url], path, "SERPAVI")
-
-    unless File.exist?(path)
+    importer = PriceData::SerpaviImporter.new
+    importer.download!(io: $stdout)
+    unless importer.file_present?
       puts "[SERPAVI] Could not obtain file. Aborting."
       next
     end
 
-    puts "[SERPAVI] Importing from #{path}..."
-    require "roo"
-
-    begin
-      xlsx = Roo::Spreadsheet.open(path.to_s, extension: :xlsx)
-      xlsx.default_sheet = "Municipios"
-
-      header = xlsx.row(1).map { |v| v.to_s.strip }
-
-      # Find ALL available year suffixes (e.g. [11, 12, ..., 23] → 2011…2023)
-      year_suffixes = header
-        .grep(/\AALQM2_LV_M_VC_(\d{2})\z/) { $1 }
-        .map(&:to_i)
-        .sort
-
-      if year_suffixes.empty?
-        puts "[SERPAVI] No ALQM2_LV_M_VC_xx columns found in header row."
-        next
-      end
-
-      puts "[SERPAVI] #{year_suffixes.size} years to import " \
-           "(#{2000 + year_suffixes.first}…#{2000 + year_suffixes.last})"
-
-      # Pre-compute column indices for each year so we don't call .index inside the loop
-      year_cols = year_suffixes.map do |suffix|
-        {
-          year:    2000 + suffix,
-          mid_idx: header.index("ALQM2_LV_M_VC_#{suffix}"),
-          p25_idx: header.index("ALQM2_LV_25_VC_#{suffix}"),
-          p75_idx: header.index("ALQM2_LV_75_VC_#{suffix}")
-        }
-      end
-
-      imported = 0
-      errors   = 0
-      batch    = []
-
-      flush_serpavi_batch = lambda do
-        return if batch.empty?
-
-        SerpaviPrice.upsert_all(
-          batch.dup,
-          unique_by:   %i[municipality_code year],
-          update_only: %i[price_per_sqm price_p25 price_p75 municipality_name updated_at]
-        )
-        imported += batch.size
-        batch.clear
-        GC.start
-      rescue StandardError
-        batch.each do |record|
-          SerpaviPrice.upsert(record,
-            unique_by:   %i[municipality_code year],
-            update_only: %i[price_per_sqm price_p25 price_p75 municipality_name updated_at])
-          imported += 1
-        rescue StandardError
-          errors += 1
-        end
-        batch.clear
-        GC.start
-      end
-
-      xlsx.each_row_streaming(offset: 1, pad_cells: true) do |row|
-        values = row.map { |c| c&.value }
-        next if values.compact.empty?
-
-        province_code     = values[0]&.to_s&.strip&.rjust(2, "0").presence
-        municipality_code = values[2]&.to_s&.strip&.rjust(5, "0").presence
-        municipality_name = values[3]&.to_s&.strip.presence
-
-        next if [ province_code, municipality_code, municipality_name ].any?(&:nil?)
-
-        year_cols.each do |yc|
-          price = parse_price(values[yc[:mid_idx]])
-          next if price.nil?
-
-          batch << {
-            province_code:     province_code,
-            municipality_code: municipality_code,
-            municipality_name: municipality_name,
-            year:              yc[:year],
-            price_per_sqm:     price,
-            price_p25:         yc[:p25_idx] && parse_price(values[yc[:p25_idx]]),
-            price_p75:         yc[:p75_idx] && parse_price(values[yc[:p75_idx]]),
-            created_at:        Time.current,
-            updated_at:        Time.current
-          }
-
-          flush_serpavi_batch.call if batch.size >= SERPAVI_UPSERT_BATCH_SIZE
-        end
-      rescue StandardError => e
-        errors += 1
-        puts "  Row skipped: #{e.message}" if errors <= 5
-      end
-
-      flush_serpavi_batch.call
-      xlsx = nil
-      GC.start
-
-      puts "[SERPAVI] Imported: #{imported} rows, errors: #{errors}"
-    rescue StandardError => e
-      puts "[SERPAVI] Error reading file: #{e.message}"
-      raise
-    end
+    puts "[SERPAVI] Importing from #{PriceData::SerpaviImporter::DEFAULT_PATH}..."
+    result = importer.import_all!(io: $stdout)
+    puts "[SERPAVI] Imported: #{result[:imported]} rows, errors: #{result[:errors]}"
+  rescue StandardError => e
+    puts "[SERPAVI] Error reading file: #{e.message}"
+    raise
   end
 
-  desc "Import all price data (MITMA + SERPAVI)"
-  task import_all: %i[import_mitma import_serpavi]
+  desc "Enqueue SERPAVI import as Solid Queue jobs (recommended on small VPS / Kamal exec timeouts)"
+  task enqueue_import_serpavi: :environment do
+    ImportSerpaviJob.perform_later
+    puts "[SERPAVI] Enqueued ImportSerpaviJob. Workers must be running (Solid Queue in Puma or bin/jobs)."
+  end
+
+  desc "Import MITMA, then enqueue SERPAVI via Solid Queue (set PRICE_IMPORT_SYNC_SERPAVI=1 for full sync)"
+  task import_all: :environment do
+    Rake::Task["price_data:import_mitma"].invoke
+    if ENV["PRICE_IMPORT_SYNC_SERPAVI"] == "1"
+      Rake::Task["price_data:import_serpavi"].invoke
+    else
+      puts "[price_data] Enqueueing SERPAVI import (async). Use PRICE_IMPORT_SYNC_SERPAVI=1 to run SERPAVI inline."
+      ImportSerpaviJob.perform_later
+    end
+  end
 
   private
 

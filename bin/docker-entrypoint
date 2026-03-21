@@ -1,4 +1,5 @@
-#!/bin/bash -e
+#!/bin/bash
+set -e
 
 # Enable jemalloc for reduced memory usage and latency.
 if [ -z "${LD_PRELOAD+x}" ]; then
@@ -6,12 +7,35 @@ if [ -z "${LD_PRELOAD+x}" ]; then
     export LD_PRELOAD
 fi
 
-# If running the rails server then create or migrate existing database
-if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
+prepare_databases() {
   ./bin/rails db:prepare
   # Solid DBs use db/*_schema.rb only (no db/*_migrate); db:prepare does not load them.
   # Prefer db:ensure_solid_schemas over db:schema:load:queue (fragile test/purge deps).
   ./bin/rails db:ensure_solid_schemas
+}
+
+# Run migrations + Solid schemas when booting the web server or dedicated job workers.
+# Handles CMD shapes: ./bin/rails server …, thrust ./bin/rails server …, bin/jobs.
+should_prepare=0
+prev=""
+for arg in "$@"; do
+  if [[ "$prev" == "./bin/rails" || "$prev" == "bin/rails" ]] && [[ "$arg" == "server" ]]; then
+    should_prepare=1
+    break
+  fi
+  prev="$arg"
+done
+if [[ "$should_prepare" -eq 0 ]]; then
+  for arg in "$@"; do
+    if [[ "$arg" == "./bin/jobs" || "$arg" == "bin/jobs" ]]; then
+      should_prepare=1
+      break
+    fi
+  done
 fi
 
-exec "${@}"
+if [[ "$should_prepare" -eq 1 ]]; then
+  prepare_databases
+fi
+
+exec "$@"

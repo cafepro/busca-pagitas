@@ -92,7 +92,7 @@ bin/rails price_data:import_all
 bin/dev
 ```
 
-Open `http://localhost:3000`. `bin/dev` runs the Rails server and the Tailwind CSS watcher in parallel (see `Procfile.dev`).
+Open `http://localhost:3000`. `bin/dev` runs the Rails server, Tailwind watcher, and **`bin/jobs`** (Solid Queue) in parallel (see `Procfile.dev`). After pulling changes, run `bin/rails db:prepare` so the **development** `queue` SQLite exists.
 
 ## Running Tests
 
@@ -120,25 +120,46 @@ Manual fix on the server:
 
 `bin/kamal app exec -r web -- env DISABLE_DATABASE_ENVIRONMENT_CHECK=1 bin/rails db:schema:load:queue` (repeat for `cache` / `cable` if needed).
 
+### Price data import (MITMA + SERPAVI)
+
+The app uses **Solid Queue** (Rails 8 default, SQLite-backed) for background work — **no Sidekiq/Redis** required.
+
+- **`price_data:import_all`** runs MITMA **synchronously**, then **enqueues** `ImportSerpaviJob` so SERPAVI is imported in **chunked jobs** (`ImportSerpaviChunkJob`) that chain until the spreadsheet is done. This avoids long `kamal app exec` sessions and spreads CPU/RAM over many short jobs.
+- **`price_data:import_serpavi`** still runs a **full synchronous** SERPAVI import (useful locally or for debugging).
+- **`price_data:enqueue_import_serpavi`** only enqueues `ImportSerpaviJob` (file must exist or download runs inside the job).
+
+Workers: with **`SOLID_QUEUE_IN_PUMA=true`** (this project’s `deploy.yml`), Solid Queue runs inside the **web** container. For heavy loads you can run a dedicated process with **`bin/jobs`** instead.
+
+Tune chunk size (municipality rows processed per job, default **35**):
+
+```bash
+bin/kamal app exec -r web -- env SERPAVI_IMPORT_MUNICIPALITIES_PER_JOB=25 bin/rails price_data:import_all
+```
+
+Tune SQLite upsert batch size inside each chunk (default **400**):
+
+```bash
+bin/kamal app exec -r web -- env PRICE_IMPORT_SERPAVI_BATCH=200 bin/rails price_data:enqueue_import_serpavi
+```
+
+Force **inline** SERPAVI after MITMA (old behaviour, one long process):
+
+```bash
+bin/kamal app exec -r web -- env PRICE_IMPORT_SYNC_SERPAVI=1 bin/rails price_data:import_all
+```
+
+**Re-running is safe:** importers use `upsert` / `upsert_all` with unique keys (MITMA: province + municipality name + year + quarter; SERPAVI: municipality code + year). Retries and overlapping runs **update** rows instead of duplicating them.
+
 ### Price import fails with Docker exit `137`
 
 Exit code **137** (128 + 9) usually means the container was **SIGKILL**’d, often by the Linux **OOM killer** while loading the large MITMA `.xls` in memory (Roo).
 
-**Re-running is safe:** both importers use `upsert` / `upsert_all` with a unique key (`province_code` + `municipality_name` + `year` + `quarter` for MITMA; `municipality_code` + `year` for SERPAVI). You will **not** get duplicate rows; a new run **updates** existing rows.
+Suggested mitigations:
 
-Suggested workflow on a small VPS:
-
-1. Run importers **separately** (less peak memory than `import_all` in one shot, and you can see which step died):
-   ```bash
-   bin/kamal app exec -r web bin/rails price_data:import_mitma
-   bin/kamal app exec -r web bin/rails price_data:import_serpavi
-   ```
-2. Add **swap** on the host (e.g. 2–4 GB) or temporarily use a larger machine, then copy `storage/production.sqlite3` if you import elsewhere.
-3. Optional: reduce batch size (more frequent GC) — defaults are 400:
-   ```bash
-   bin/kamal app exec -r web -- env PRICE_IMPORT_MITMA_BATCH=200 PRICE_IMPORT_SERPAVI_BATCH=200 bin/rails price_data:import_all
-   ```
-4. Optional: `MALLOC_ARENA_MAX=2` can lower glibc allocator memory spikes in Ruby.
+1. Run **MITMA alone** first: `bin/kamal app exec -r web bin/rails price_data:import_mitma`, then use **`import_all`** (async SERPAVI) or **`enqueue_import_serpavi`**.
+2. Add **swap** (e.g. 2–4 GB) or more RAM.
+3. Reduce MITMA batch size: `PRICE_IMPORT_MITMA_BATCH=200`.
+4. Optional: `MALLOC_ARENA_MAX=2` to lower glibc allocator spikes.
 
 ## Contributing
 

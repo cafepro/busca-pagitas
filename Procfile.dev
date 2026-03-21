@@ -1,2 +1,4 @@
 web: bin/rails server
 css: bin/rails tailwindcss:watch
+# Solid Queue workers (needed for `perform_later`, e.g. SERPAVI async import)
+jobs: bin/jobs

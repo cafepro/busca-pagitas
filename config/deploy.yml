@@ -1,3 +1,22 @@
+# Kamal deploy — catastro_plus
+#
+# Boot sequence (web container):
+#   1. bin/docker-entrypoint runs `rails db:prepare` (primary + queue/cache/cable migrations)
+#      and `rails db:ensure_solid_schemas` if Solid tables are missing.
+#   2. Puma starts with plugin :solid_queue when SOLID_QUEUE_IN_PUMA=true (workers process
+#      ImportSerpaviJob / ImportSerpaviChunkJob and other Active Job work).
+#
+# Price import: `kamal app exec … bin/rails price_data:import_all` runs MITMA sync then
+# enqueues SERPAVI chunks — ensure the web container is up so jobs run. Optional:
+#   SERPAVI_IMPORT_MUNICIPALITIES_PER_JOB, PRICE_IMPORT_SERPAVI_BATCH, PRICE_IMPORT_MITMA_BATCH
+#
+# Optional dedicated job process (disable SOLID_QUEUE_IN_PUMA on web if you add this):
+#   servers:
+#     job:
+#       hosts:
+#         - YOUR_IP
+#       cmd: bin/jobs
+
 # Name of your application. Used to uniquely configure containers.
 service: catastro_plus
 

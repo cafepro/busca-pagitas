@@ -58,8 +58,8 @@ FROM base
 COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --from=build /rails /rails
 
-# Ensure runtime directories are writable
-RUN mkdir -p db log storage tmp
+# Ensure runtime directories are writable (price XLS/XLSX land under db/price_data when imported)
+RUN mkdir -p db/price_data db log storage tmp
 
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]
