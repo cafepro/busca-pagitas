@@ -1,5 +1,10 @@
 #!/usr/bin/env sh
 
+export PATH="/opt/homebrew/bin:$HOME/.rbenv/bin:$HOME/.rbenv/shims:$PATH"
+if command -v rbenv > /dev/null 2>&1; then
+  eval "$(rbenv init -)"
+fi
+
 if ! gem list foreman -i --silent; then
   echo "Installing foreman..."
   gem install foreman

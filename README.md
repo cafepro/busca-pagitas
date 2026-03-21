@@ -56,27 +56,45 @@ Business logic lives exclusively in use cases and adapters. Controllers and mode
 
 ## Requirements
 
-- Ruby 3.3+
-- Node.js (for Tailwind CSS build)
+- [rbenv](https://github.com/rbenv/rbenv) (recomendado para gestionar versiones de Ruby)
+- Ruby 3.3+ (ver `.ruby-version`)
 - SQLite 3
 
 ## Setup
 
+### 1. Instalar Ruby con rbenv
+
 ```bash
-# Install dependencies
-bundle install
+# Instalar rbenv y ruby-build (macOS con Homebrew)
+brew install rbenv ruby-build
 
-# Set up the database
-bin/rails db:prepare
+# Añadir rbenv al shell (añadir también al ~/.zshrc o ~/.bashrc)
+eval "$(rbenv init -)"
 
-# Import price reference data (downloads Excel files from MITMA/SERPAVI)
-bin/rails price_data:import_all
-
-# Start the development server
-bin/rails server
+# Instalar la versión de Ruby del proyecto
+rbenv install
 ```
 
-The app will be available at `http://localhost:3000`.
+### 2. Instalar dependencias y preparar la base de datos
+
+```bash
+# Instalar las gemas
+bundle install
+
+# Crear las tablas de la base de datos
+bin/rails db:migrate
+
+# Importar los datos de precios de referencia (descarga Excel de MITMA/SERPAVI)
+bin/rails price_data:import_all
+```
+
+### 3. Arrancar el servidor
+
+```bash
+bin/dev
+```
+
+El servidor estará disponible en `http://localhost:3000`. El comando `bin/dev` arranca en paralelo el servidor Rails y el watcher de Tailwind CSS (definido en `Procfile.dev`).
 
 ## Running Tests
 

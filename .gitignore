@@ -1,0 +1,40 @@
+# Ignorar los artefactos de bundler
+/.bundle/
+/vendor/bundle
+
+# Ignorar todos los archivos de log y temporales
+/log/*
+/tmp/*
+!/log/.keep
+!/tmp/.keep
+
+# Ignorar archivos de configuración de entorno
+.env
+.env.*
+!.env.example
+
+# Ignorar bases de datos SQLite de desarrollo/test (pero no producción en Docker)
+/storage/*.sqlite3
+/storage/*.sqlite3-journal
+/storage/*.sqlite3-wal
+/storage/*.sqlite3-shm
+
+# Ignorar caché de assets compilados
+/public/assets
+/public/packs
+
+# Ignorar archivos de sistema macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Ignorar archivos de editores e IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Ignorar credenciales y secretos de Rails
+/config/master.key
+/config/credentials/*.key
