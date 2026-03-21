@@ -120,6 +120,26 @@ Manual fix on the server:
 
 `bin/kamal app exec -r web -- env DISABLE_DATABASE_ENVIRONMENT_CHECK=1 bin/rails db:schema:load:queue` (repeat for `cache` / `cable` if needed).
 
+### Price import fails with Docker exit `137`
+
+Exit code **137** (128 + 9) usually means the container was **SIGKILL**’d, often by the Linux **OOM killer** while loading the large MITMA `.xls` in memory (Roo).
+
+**Re-running is safe:** both importers use `upsert` / `upsert_all` with a unique key (`province_code` + `municipality_name` + `year` + `quarter` for MITMA; `municipality_code` + `year` for SERPAVI). You will **not** get duplicate rows; a new run **updates** existing rows.
+
+Suggested workflow on a small VPS:
+
+1. Run importers **separately** (less peak memory than `import_all` in one shot, and you can see which step died):
+   ```bash
+   bin/kamal app exec -r web bin/rails price_data:import_mitma
+   bin/kamal app exec -r web bin/rails price_data:import_serpavi
+   ```
+2. Add **swap** on the host (e.g. 2–4 GB) or temporarily use a larger machine, then copy `storage/production.sqlite3` if you import elsewhere.
+3. Optional: reduce batch size (more frequent GC) — defaults are 400:
+   ```bash
+   bin/kamal app exec -r web -- env PRICE_IMPORT_MITMA_BATCH=200 PRICE_IMPORT_SERPAVI_BATCH=200 bin/rails price_data:import_all
+   ```
+4. Optional: `MALLOC_ARENA_MAX=2` can lower glibc allocator memory spikes in Ruby.
+
 ## Contributing
 
 - **Documentation** (this README, etc.) and **code comments** are in **English**.

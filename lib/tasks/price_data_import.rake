@@ -5,6 +5,10 @@
 # Both tasks auto-download the source files if not cached locally (or older than 85 days).
 
 namespace :price_data do
+  # Fewer DB round-trips; GC between batches helps small VPS containers (MITMA XLS is memory-heavy in Roo).
+  MITMA_UPSERT_BATCH_SIZE   = Integer(ENV.fetch("PRICE_IMPORT_MITMA_BATCH", "400"))
+  SERPAVI_UPSERT_BATCH_SIZE = Integer(ENV.fetch("PRICE_IMPORT_SERPAVI_BATCH", "400"))
+
   MITMA_SOURCES = {
     # Free-housing appraised values — municipalities >25k inhabitants (MITMA/Fomento)
     # Multi-sheet XLS: one sheet per quarter (e.g. "T4A2025").
@@ -107,6 +111,31 @@ namespace :price_data do
 
       imported = 0
       errors   = 0
+      batch    = []
+
+      flush_mitma_batch = lambda do
+        return if batch.empty?
+
+        MitmaPrice.upsert_all(
+          batch.dup,
+          unique_by:   %i[province_code municipality_name year quarter],
+          update_only: %i[price_per_sqm price_new price_old transaction_count municipality_code updated_at]
+        )
+        imported += batch.size
+        batch.clear
+        GC.start
+      rescue StandardError
+        batch.each do |record|
+          MitmaPrice.upsert(record,
+            unique_by:   %i[province_code municipality_name year quarter],
+            update_only: %i[price_per_sqm price_new price_old transaction_count municipality_code updated_at])
+          imported += 1
+        rescue StandardError
+          errors += 1
+        end
+        batch.clear
+        GC.start
+      end
 
       all_sheets.each do |sheet_info|
         year    = sheet_info[:parsed][:year]
@@ -136,7 +165,7 @@ namespace :price_data do
             next
           end
 
-          record = {
+          batch << {
             province_code:     prov_code,
             municipality_code: nil,
             municipality_name: muni_name,
@@ -150,14 +179,17 @@ namespace :price_data do
             updated_at:        Time.current
           }
 
-          MitmaPrice.upsert(record,
-            unique_by: %i[province_code municipality_name year quarter],
-            update_only: %i[price_per_sqm price_new price_old transaction_count municipality_code updated_at])
-          imported += 1
-        rescue StandardError => e
+          flush_mitma_batch.call if batch.size >= MITMA_UPSERT_BATCH_SIZE
+        rescue StandardError
           errors += 1
         end
+
+        flush_mitma_batch.call
+        GC.start
       end
+
+      xlsx = nil
+      GC.start
 
       puts "[MITMA] Imported: #{imported} rows, errors: #{errors}"
     rescue StandardError => e
@@ -213,6 +245,31 @@ namespace :price_data do
 
       imported = 0
       errors   = 0
+      batch    = []
+
+      flush_serpavi_batch = lambda do
+        return if batch.empty?
+
+        SerpaviPrice.upsert_all(
+          batch.dup,
+          unique_by:   %i[municipality_code year],
+          update_only: %i[price_per_sqm price_p25 price_p75 municipality_name updated_at]
+        )
+        imported += batch.size
+        batch.clear
+        GC.start
+      rescue StandardError
+        batch.each do |record|
+          SerpaviPrice.upsert(record,
+            unique_by:   %i[municipality_code year],
+            update_only: %i[price_per_sqm price_p25 price_p75 municipality_name updated_at])
+          imported += 1
+        rescue StandardError
+          errors += 1
+        end
+        batch.clear
+        GC.start
+      end
 
       xlsx.each_row_streaming(offset: 1, pad_cells: true) do |row|
         values = row.map { |c| c&.value }
@@ -228,7 +285,7 @@ namespace :price_data do
           price = parse_price(values[yc[:mid_idx]])
           next if price.nil?
 
-          record = {
+          batch << {
             province_code:     province_code,
             municipality_code: municipality_code,
             municipality_name: municipality_name,
@@ -240,15 +297,16 @@ namespace :price_data do
             updated_at:        Time.current
           }
 
-          SerpaviPrice.upsert(record,
-            unique_by: %i[municipality_code year],
-            update_only: %i[price_per_sqm price_p25 price_p75 municipality_name updated_at])
-          imported += 1
+          flush_serpavi_batch.call if batch.size >= SERPAVI_UPSERT_BATCH_SIZE
         end
       rescue StandardError => e
         errors += 1
         puts "  Row skipped: #{e.message}" if errors <= 5
       end
+
+      flush_serpavi_batch.call
+      xlsx = nil
+      GC.start
 
       puts "[SERPAVI] Imported: #{imported} rows, errors: #{errors}"
     rescue StandardError => e
