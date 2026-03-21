@@ -11,10 +11,11 @@ if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
   # Solid Queue / Solid Cache / Solid Cable usan SQLite separados con *_schema.rb y sin db/*_migrate.
   # db:prepare no carga esos esquemas → tablas ausentes → el plugin Solid Queue en Puma crashea (502).
-  # schema:load en despliegues posteriores falla si ya existen tablas; se ignora el código de salida.
-  ./bin/rails db:schema:load:queue || true
-  ./bin/rails db:schema:load:cache || true
-  ./bin/rails db:schema:load:cable || true
+  # En producción Rails exige DISABLE_DATABASE_ENVIRONMENT_CHECK para schema:load (y hace falta test:* con queue en database.yml).
+  # Si las tablas ya existen, schema:load falla; se ignora el código de salida.
+  DISABLE_DATABASE_ENVIRONMENT_CHECK=1 ./bin/rails db:schema:load:queue || true
+  DISABLE_DATABASE_ENVIRONMENT_CHECK=1 ./bin/rails db:schema:load:cache || true
+  DISABLE_DATABASE_ENVIRONMENT_CHECK=1 ./bin/rails db:schema:load:cable || true
 fi
 
 exec "${@}"

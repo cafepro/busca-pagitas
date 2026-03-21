@@ -116,7 +116,11 @@ Common cause: **HTTP-only proxy** (`proxy.ssl: false`) while Rails had `force_ss
 
 To debug: `bin/kamal app logs -n 200` and `bin/kamal details`.
 
-If logs show **`Could not find table 'solid_queue_recurring_tasks'`** and Puma exits: `bin/docker-entrypoint` now loads `db:schema:load:queue` (and cache/cable) after `db:prepare`, because those Solid DBs only have `*_schema.rb` files. Redeploy after updating; if problems persist, `bin/kamal app exec -r web -- bin/rails db:schema:load:queue` (and cache/cable if needed) on the server.
+If logs show **`Could not find table 'solid_queue_recurring_tasks'`** and Puma exits: `bin/docker-entrypoint` loads those schemas after `db:prepare` (with `DISABLE_DATABASE_ENVIRONMENT_CHECK=1`, required in production). `config/database.yml` must define **queue/cache/cable for `test`** too, or `db:schema:load:queue` fails with a `TypeError` (Rails runs `db:test:purge:queue` first).
+
+Manual fix on the server:
+
+`bin/kamal app exec -r web -- env DISABLE_DATABASE_ENVIRONMENT_CHECK=1 bin/rails db:schema:load:queue` (repeat for `cache` / `cable` if needed).
 
 ## Notes
 
