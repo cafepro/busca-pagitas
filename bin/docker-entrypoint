@@ -9,6 +9,12 @@ fi
 # If running the rails server then create or migrate existing database
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
+  # Solid Queue / Solid Cache / Solid Cable usan SQLite separados con *_schema.rb y sin db/*_migrate.
+  # db:prepare no carga esos esquemas → tablas ausentes → el plugin Solid Queue en Puma crashea (502).
+  # schema:load en despliegues posteriores falla si ya existen tablas; se ignora el código de salida.
+  ./bin/rails db:schema:load:queue || true
+  ./bin/rails db:schema:load:cache || true
+  ./bin/rails db:schema:load:cable || true
 fi
 
 exec "${@}"
