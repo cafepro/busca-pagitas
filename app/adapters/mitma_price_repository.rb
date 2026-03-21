@@ -17,6 +17,10 @@ module Adapters
 
       { price_per_sqm: row[0], price_new: row[1], price_old: row[2],
         year: row[3], quarter: row[4], municipality_name: row[5] }
+    rescue ActiveRecord::StatementInvalid => e
+      raise e unless missing_mitma_table?(e)
+
+      nil
     end
 
     # Returns [{year:, quarter:, price_per_sqm:}, ...] ordered chronologically.
@@ -27,9 +31,17 @@ module Adapters
       rows = history_by_province_and_name(municipality_code, municipality_name) if rows.empty? && municipality_name
 
       rows.map { |r| { year: r[0], quarter: r[1], price_per_sqm: (r[3].present? ? r[3].to_f : r[2].to_f) } }
+    rescue ActiveRecord::StatementInvalid => e
+      raise e unless missing_mitma_table?(e)
+
+      []
     end
 
     private
+
+    def missing_mitma_table?(error)
+      error.message.include?("mitma_prices")
+    end
 
     def by_code(municipality_code)
       MitmaPrice

@@ -10,6 +10,10 @@ module Adapters
         .order(:year)
         .pluck(:year, :price_per_sqm)
         .map { |r| { year: r[0], price_per_sqm: r[1].to_f } }
+    rescue ActiveRecord::StatementInvalid => e
+      raise e unless missing_serpavi_table?(e)
+
+      []
     end
 
     # Returns { price_per_sqm:, price_p25:, price_p75:, year:, municipality_name: } or nil
@@ -23,6 +27,16 @@ module Adapters
 
       { price_per_sqm: row[0], price_p25: row[1], price_p75: row[2],
         year: row[3], municipality_name: row[4] }
+    rescue ActiveRecord::StatementInvalid => e
+      raise e unless missing_serpavi_table?(e)
+
+      nil
+    end
+
+    private
+
+    def missing_serpavi_table?(error)
+      error.message.include?("serpavi_prices")
     end
   end
 end
