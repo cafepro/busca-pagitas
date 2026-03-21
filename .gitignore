@@ -38,3 +38,6 @@
 # Ignorar credenciales y secretos de Rails
 /config/master.key
 /config/credentials/*.key
+
+# Ignore kamal secrets
+.kamal/*
