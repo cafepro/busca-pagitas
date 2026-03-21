@@ -1,15 +1,15 @@
 module UseCases
   # Estimates sale and rental prices for a property by combining:
   #   - Surface area (from Catastro)
-  #   - Average sale price per m² for the municipality (MITMA port) as base
+  #   - Used housing (>5 years) sale price per m² for the municipality (MITMA port) as base.
+  #     Falls back to the total average (price_per_sqm) when the used-housing figure is absent.
   #   - Reference rental price per m² (SERPAVI port) as base
   #   - Optional: INE IPV quarterly index (ipv_port) to adjust base prices
   #     forward to the current quarter, reflecting recent market trends.
   #
-  # Price ranges use real statistical spreads from the source data:
+  # Price ranges:
+  #   - Sale min/max: ±FALLBACK_MARGIN_PERCENT applied to the used-housing base price.
   #   - Rent min/max: SERPAVI P25/P75 percentiles for the municipality.
-  #   - Sale min/max: MITMA appraisal values for old (>5 years) vs new (≤5 years)
-  #     housing. When unavailable, falls back to ±FALLBACK_MARGIN_PERCENT.
   #
   # Returns a Domain::PriceEstimate or nil if no price data is available.
   class EstimatePropertyPrice
@@ -59,18 +59,13 @@ module UseCases
 
       ipv_factor = ipv ? ipv[:factor] : 1.0
 
-      mid = (surface * sale[:price_per_sqm].to_f * ipv_factor).round
+      # Prefer used housing price (>5 years) to avoid inflating the estimate
+      # with new-build prices. Falls back to total average when unavailable.
+      base_price = sale[:price_old].present? ? sale[:price_old].to_f : sale[:price_per_sqm].to_f
 
-      # Use new/old housing appraisal spread when both are available.
-      if sale[:price_new].present? && sale[:price_old].present?
-        min_price = [ sale[:price_old].to_f, sale[:price_new].to_f ].min * ipv_factor
-        max_price = [ sale[:price_old].to_f, sale[:price_new].to_f ].max * ipv_factor
-        min = (surface * min_price).round
-        max = (surface * max_price).round
-      else
-        min = apply_margin(mid, :low)
-        max = apply_margin(mid, :high)
-      end
+      mid = (surface * base_price * ipv_factor).round
+      min = apply_margin(mid, :low)
+      max = apply_margin(mid, :high)
 
       [ mid, min, max ]
     end

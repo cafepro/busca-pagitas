@@ -82,25 +82,26 @@ es:
         price:
           heading: "Estimación de precio"
           sale:
-            label: "Precio de venta estimado"
-            range: "Rango: %{min} – %{max}"
-            source: "Basado en precios MITMA %{year} T%{quarter}"
-            source_no_quarter: "Basado en precios MITMA %{year}"
+            label: "Precio de venta · vivienda usada"
+            range: "Rango orientativo: %{min} – %{max}"
+            source: "Vivienda usada (>5 años) · MITMA %{year} T%{quarter}"
+            source_no_quarter: "Vivienda usada (>5 años) · MITMA %{year}"
           rent:
             label: "Alquiler mensual de referencia"
             range: "Rango: %{min} – %{max}"
             source: "Basado en SERPAVI %{year}"
           ipv_adjusted: "Ajustado con IPV INE hasta %{quarter} (%{sign}%{pct}%% desde datos base)"
           disclaimer_html: >
-            <strong>Estimación orientativa.</strong> El rango de venta refleja la diferencia entre vivienda nueva y usada según datos MITMA;
-            el de alquiler corresponde a los percentiles P25–P75 de SERPAVI para el municipio.
+            <strong>Estimación orientativa.</strong> El precio de venta se basa en vivienda usada (&gt;5 años) según datos MITMA;
+            el rango corresponde a una variación del ±20% sobre ese precio base.
+            El de alquiler corresponde a los percentiles P25–P75 de SERPAVI para el municipio.
             No constituye valoración oficial ni tasación.
             Para una valoración precisa consulta el
             <a href="%{url}" target="_blank" class="underline font-medium">Valor de Referencia del Catastro</a>
             o solicita una tasación homologada.
         trend:
           heading: "Evolución histórica del precio"
-          source_note: "Últimos 15 años · Venta: MITMA (datos trimestrales) · Alquiler: SERPAVI (datos anuales)"
+          source_note: "Últimos 15 años · Venta: vivienda usada >5 años (MITMA, trimestral) · Alquiler: SERPAVI (anual)"
           sale_series: "Venta (€/m²)"
           rent_series: "Alquiler (€/m²/mes)"
           sale_axis: "€/m² venta"
@@ -139,7 +140,7 @@ es:
         building_type: "Porcentaje de participación de este inmueble en los gastos comunes del edificio, establecido en la escritura de división horizontal."
         construction_year: "Año en que fue construido el inmueble según los datos del Catastro. Puede diferir del año de reforma o rehabilitación."
       price_source_note: "%{area} m² × "
-      price_source_mitma: "precio medio de transacción (MITMA)"
+      price_source_mitma: "precio vivienda usada >5 años (MITMA)"
       price_source_serpavi: "precio de alquiler de referencia (SERPAVI)"
       price_source_separator: " y "
 

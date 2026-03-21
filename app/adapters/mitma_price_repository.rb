@@ -20,11 +20,13 @@ module Adapters
     end
 
     # Returns [{year:, quarter:, price_per_sqm:}, ...] ordered chronologically.
+    # Uses used-housing price (price_old, >5 years) when available; falls back to
+    # total average (price_per_sqm) for older records that lack the breakdown.
     def price_history_for(municipality_code, municipality_name: nil)
       rows = history_by_code(municipality_code)
       rows = history_by_province_and_name(municipality_code, municipality_name) if rows.empty? && municipality_name
 
-      rows.map { |r| { year: r[0], quarter: r[1], price_per_sqm: r[2].to_f } }
+      rows.map { |r| { year: r[0], quarter: r[1], price_per_sqm: (r[3].present? ? r[3].to_f : r[2].to_f) } }
     end
 
     private
@@ -40,7 +42,7 @@ module Adapters
       MitmaPrice
         .where(municipality_code: municipality_code.to_s)
         .order(:year, :quarter)
-        .pluck(:year, :quarter, :price_per_sqm)
+        .pluck(:year, :quarter, :price_per_sqm, :price_old)
     end
 
     def history_by_province_and_name(municipality_code, municipality_name)
@@ -52,9 +54,9 @@ module Adapters
       MitmaPrice
         .where(province_code: province_code)
         .order(:year, :quarter)
-        .pluck(:year, :quarter, :price_per_sqm, :municipality_name)
+        .pluck(:year, :quarter, :price_per_sqm, :price_old, :municipality_name)
         .select { |row| normalize(row.last) == normalized }
-        .map { |row| row[0..2] }
+        .map { |row| row[0..3] }
     end
 
     # Normalizes municipality name for fuzzy matching (removes accents and punctuation).
