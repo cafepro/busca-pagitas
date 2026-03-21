@@ -32,6 +32,21 @@ class UseCases::EstimatePropertyPriceTest < ActiveSupport::TestCase
     def latest_price_for(*_args, **_kwargs) = @data
   end
 
+  # Records arguments passed to #latest_price_for (MITMA port).
+  class SpyMitmaRepo < FakeRepo
+    attr_reader :calls
+
+    def initialize(data)
+      super(data)
+      @calls = []
+    end
+
+    def latest_price_for(code, municipality_name: nil)
+      @calls << { code: code, municipality_name: municipality_name }
+      @data
+    end
+  end
+
   class FakeIpvPort
     def initialize(result) = @result = result
     def adjustment_factor(**) = @result
@@ -68,8 +83,13 @@ class UseCases::EstimatePropertyPriceTest < ActiveSupport::TestCase
 
   # ── Mid prices ────────────────────────────────────────────────────────────
 
-  test "calculates sale_mid as surface × price_per_sqm" do
+  test "calculates sale_mid as surface × price_old when used-housing price is present" do
     est = use_case.call(municipality_code: "28079", surface_area: 80)
+    assert_equal (80 * 1800.0).round, est.sale_mid
+  end
+
+  test "calculates sale_mid from price_per_sqm when price_old is absent" do
+    est = use_case(mitma: mitma_data_no_spread).call(municipality_code: "28079", surface_area: 80)
     assert_equal (80 * 2000.0).round, est.sale_mid
   end
 
@@ -78,16 +98,18 @@ class UseCases::EstimatePropertyPriceTest < ActiveSupport::TestCase
     assert_equal (80 * 10.0).round, est.rent_mid
   end
 
-  # ── Real spread: MITMA new/old prices ─────────────────────────────────────
+  # ── Sale min/max: margin applied to IPV-adjusted sale_mid (used-housing base) ─
 
-  test "sale_min uses old housing price (lower bound)" do
+  test "sale_min is sale_mid minus fallback margin percent" do
     est = use_case.call(municipality_code: "28079", surface_area: 80)
-    assert_equal (80 * 1800.0).round, est.sale_min
+    mid = (80 * 1800.0).round
+    assert_equal (mid * (1 - FALLBACK_MARGIN)).round, est.sale_min
   end
 
-  test "sale_max uses new housing price (upper bound)" do
+  test "sale_max is sale_mid plus fallback margin percent" do
     est = use_case.call(municipality_code: "28079", surface_area: 80)
-    assert_equal (80 * 2400.0).round, est.sale_max
+    mid = (80 * 1800.0).round
+    assert_equal (mid * (1 + FALLBACK_MARGIN)).round, est.sale_max
   end
 
   test "sale range falls back to margin when new/old prices are missing" do
@@ -145,17 +167,19 @@ class UseCases::EstimatePropertyPriceTest < ActiveSupport::TestCase
 
   # ── IPV adjustment ────────────────────────────────────────────────────────
 
-  test "applies IPV factor to sale_mid" do
+  test "applies IPV factor to sale_mid (on used-housing base price)" do
     ipv = FakeIpvPort.new({ factor: 1.10, quarter: "T3 2025" })
     est = use_case(ipv_port: ipv).call(municipality_code: "28079", surface_area: 80)
-    assert_equal (80 * 2000.0 * 1.10).round, est.sale_mid
+    mid = (80 * 1800.0 * 1.10).round
+    assert_equal mid, est.sale_mid
   end
 
-  test "applies IPV factor to sale_min and sale_max" do
+  test "applies IPV to sale_mid then margin to sale_min and sale_max" do
     ipv = FakeIpvPort.new({ factor: 1.10, quarter: "T3 2025" })
     est = use_case(ipv_port: ipv).call(municipality_code: "28079", surface_area: 80)
-    assert_equal (80 * 1800.0 * 1.10).round, est.sale_min
-    assert_equal (80 * 2400.0 * 1.10).round, est.sale_max
+    mid = (80 * 1800.0 * 1.10).round
+    assert_equal (mid * (1 - FALLBACK_MARGIN)).round, est.sale_min
+    assert_equal (mid * (1 + FALLBACK_MARGIN)).round, est.sale_max
   end
 
   test "does not apply IPV to rent prices" do
@@ -182,8 +206,61 @@ class UseCases::EstimatePropertyPriceTest < ActiveSupport::TestCase
   test "gracefully ignores IPV when port returns nil" do
     ipv = FakeIpvPort.new(nil)
     est = use_case(ipv_port: ipv).call(municipality_code: "28079", surface_area: 80)
-    assert_equal (80 * 2000.0).round, est.sale_mid
+    assert_equal (80 * 1800.0).round, est.sale_mid
     assert_nil est.ipv_adjustment_pct
+  end
+
+  test "skips IPV when province code has no CCAA mapping" do
+    called = false
+    ipv = Object.new
+    ipv.define_singleton_method(:adjustment_factor) do |**|
+      called = true
+      { factor: 2.0, quarter: "T1 2099" }
+    end
+    est = UseCases::EstimatePropertyPrice.new(
+      mitma_port: FakeRepo.new(mitma_data),
+      serpavi_port: FakeRepo.new(serpavi_data),
+      ipv_port: ipv
+    ).call(municipality_code: "99999", surface_area: 80)
+
+    assert_equal false, called
+    assert_equal (80 * 1800.0).round, est.sale_mid
+    assert_nil est.ipv_adjustment_pct
+  end
+
+  test "coerces string surface_area to numeric" do
+    est = use_case.call(municipality_code: "28079", surface_area: "80")
+    assert_equal (80 * 1800.0).round, est.sale_mid
+  end
+
+  test "forwards municipality_name to MITMA repository" do
+    spy = SpyMitmaRepo.new(mitma_data)
+    uc = UseCases::EstimatePropertyPrice.new(
+      mitma_port: spy,
+      serpavi_port: FakeRepo.new(serpavi_data)
+    )
+    uc.call(municipality_code: "28079", surface_area: 80, municipality_name: "MADRID CIUDAD")
+    assert_equal 1, spy.calls.size
+    assert_equal "28079", spy.calls.first[:code]
+    assert_equal "MADRID CIUDAD", spy.calls.first[:municipality_name]
+  end
+
+  test "rent range falls back to margin when only P25 is present" do
+    partial = { price_per_sqm: 10.0, price_p25: 7.5, price_p75: nil,
+                year: 2023, municipality_name: "MADRID" }
+    est = use_case(serpavi: partial).call(municipality_code: "28079", surface_area: 80)
+    mid = (80 * 10.0).round
+    assert_equal (mid * (1 - FALLBACK_MARGIN)).round, est.rent_min
+    assert_equal (mid * (1 + FALLBACK_MARGIN)).round, est.rent_max
+  end
+
+  test "rent range falls back to margin when only P75 is present" do
+    partial = { price_per_sqm: 10.0, price_p25: nil, price_p75: 13.0,
+                year: 2023, municipality_name: "MADRID" }
+    est = use_case(serpavi: partial).call(municipality_code: "28079", surface_area: 80)
+    mid = (80 * 10.0).round
+    assert_equal (mid * (1 - FALLBACK_MARGIN)).round, est.rent_min
+    assert_equal (mid * (1 + FALLBACK_MARGIN)).round, est.rent_max
   end
 
   test "ipv_adjustment_pct is nil when no ipv_port provided" do
