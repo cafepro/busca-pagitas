@@ -31,6 +31,10 @@ env:
   secret:
     - RAILS_MASTER_KEY
   clear:
+    # HTTP en el borde (proxy.ssl: false). Activa RAILS_FORCE_SSL/RAILS_ASSUME_SSL cuando pongas ssl: true.
+    RAILS_FORCE_SSL: false
+    RAILS_ASSUME_SSL: false
+
     # Run the Solid Queue Supervisor inside the web server's Puma process to do jobs.
     # When you start using multiple servers, you should split out job processing to a dedicated machine.
     SOLID_QUEUE_IN_PUMA: true

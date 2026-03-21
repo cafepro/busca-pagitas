@@ -110,6 +110,12 @@ The project is configured for deployment with [Kamal](https://kamal-deploy.org).
 bin/kamal deploy
 ```
 
+### 502 Bad Gateway after deploy
+
+Common cause: **HTTP-only proxy** (`proxy.ssl: false`) while Rails had `force_ssl` enabled, so the app answered with redirects to `https://` and Kamal’s health checks failed. This project sets `RAILS_FORCE_SSL` / `RAILS_ASSUME_SSL` to `false` in `config/deploy.yml` for that setup. When you enable `ssl: true` and a real certificate, set both env vars to `true` (or remove the `false` entries and default them to `true` in `config/environments/production.rb`).
+
+To debug: `bin/kamal app logs -n 200` and `bin/kamal details`.
+
 ## Notes
 
 - Protected cadastral data (official assessed value, ownership) is **not** accessible via the public API and is therefore not shown.
