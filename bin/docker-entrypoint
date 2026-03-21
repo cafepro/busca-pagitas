@@ -9,8 +9,8 @@ fi
 # If running the rails server then create or migrate existing database
 if [ "${@: -2:1}" == "./bin/rails" ] && [ "${@: -1:1}" == "server" ]; then
   ./bin/rails db:prepare
-  # BDs Solid: solo *_schema.rb (sin db/*_migrate). db:prepare no las rellena.
-  # db:schema:load:queue es frágil (dependencias test/purge, errores ocultos con || true).
+  # Solid DBs use db/*_schema.rb only (no db/*_migrate); db:prepare does not load them.
+  # Prefer db:ensure_solid_schemas over db:schema:load:queue (fragile test/purge deps).
   ./bin/rails db:ensure_solid_schemas
 fi
 

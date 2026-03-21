@@ -202,7 +202,7 @@ module Adapters
       years = str.scan(/\b(20\d{2})\b/).flatten.map(&:to_i)
       return Date.new(years.max, 12, 31) if years.any?
 
-      nil  # purely relative text ("10 días tras publicación", etc.) → keep
+      nil  # purely relative deadline text from the API (often Spanish) → keep nil
     end
 
     # Non-LOCAL grants are always relevant.

@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-# Solid Queue / Solid Cache / Solid Cable usan SQLite propios (database.yml) con
-# db/*_schema.rb en lugar de db/*_migrate/. `db:prepare` solo migra `db/migrate`.
+# Solid Queue / Solid Cache / Solid Cable use separate SQLite files (database.yml) with
+# db/*_schema.rb instead of db/*_migrate/. `db:prepare` only runs `db/migrate`.
 #
-# Usamos DatabaseTasks.with_temporary_connection (Rails 8) en lugar de
-# `connected_to(database: …)` (ya no existe) y en lugar de `db:schema:load:queue`
-# (dependencias frágiles con test:purge).
+# Uses DatabaseTasks.with_temporary_connection (Rails 8) instead of
+# `connected_to(database: …)` (removed) and instead of `db:schema:load:queue`
+# (fragile dependencies with test:purge).
 namespace :db do
-  desc "Carga queue/cache/cable schema en sus SQLite si aún no existen las tablas (p. ej. Docker/Kamal)"
+  desc "Load queue/cache/cable schema into their SQLite DBs if core tables are missing (e.g. Docker/Kamal)"
   task ensure_solid_schemas: :environment do
     tasks = ActiveRecord::Tasks::DatabaseTasks
 
@@ -20,13 +20,13 @@ namespace :db do
       next unless db_config
 
       path = Rails.root.join("db", defn[:schema])
-      raise "Falta #{path}" unless path.file?
+      raise "Missing schema file: #{path}" unless path.file?
 
       tasks.with_temporary_connection(db_config) do |conn|
         next if conn.table_exists?(defn[:check_table])
 
         tasks.load_schema(db_config, :ruby, path.to_s)
-        $stdout.puts "[db:ensure_solid_schemas] Cargado #{defn[:schema]} → #{defn[:name]}"
+        $stdout.puts "[db:ensure_solid_schemas] Loaded #{defn[:schema]} → #{defn[:name]}"
       end
     end
   end

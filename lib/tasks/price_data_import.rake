@@ -6,7 +6,7 @@
 
 namespace :price_data do
   MITMA_SOURCES = {
-    # Valor tasado de vivienda libre – municipios >25.000 hab. (MITMA/Fomento)
+    # Free-housing appraised values — municipalities >25k inhabitants (MITMA/Fomento)
     # Multi-sheet XLS: one sheet per quarter (e.g. "T4A2025").
     # Updated quarterly. Province+name based, no INE municipality codes.
     download_url: "https://apps.fomento.gob.es/BoletinOnline2/sedal/35103500.XLS",
@@ -14,7 +14,7 @@ namespace :price_data do
   }.freeze
 
   SERPAVI_SOURCES = {
-    # BD Sistema Estatal Índices de Alquiler de Vivienda (MIVAU CDN)
+    # Spanish national rental index database (MIVAU CDN)
     # Wide-format XLSX: one row per municipality, columns per year (suffix _11.._23).
     download_url: "https://cdn.mivau.gob.es/portal-web-mivau/vivienda/serpavi/2025-09-10_bd_SERPAVI_2011-2023.xlsx",
     local_path: Rails.root.join("db/price_data/serpavi_precios.xlsx")
@@ -23,10 +23,10 @@ namespace :price_data do
   # Province name (as it appears in MITMA files) → 2-digit INE province code.
   # Includes common variants found in the source XLS (typos, bilingual names, all-caps).
   PROVINCE_NAME_TO_CODE = {
-    # Andalucía
+    # Andalusia
     "Almería" => "04", "Cádiz" => "11", "Córdoba" => "14", "Granada" => "18",
     "Huelva" => "21", "Jaén" => "23", "Málaga" => "29", "Sevilla" => "41",
-    # Aragón
+    # Aragon
     "Huesca" => "22", "Teruel" => "44", "Zaragoza" => "50",
     # Asturias (appears as all-caps in MITMA)
     "Asturias" => "33", "ASTURIAS" => "33",
@@ -37,7 +37,7 @@ namespace :price_data do
     "Santa Cruz de Tenerife" => "38", "Santa Cruz de" => "38", "Tenerife" => "38",
     # Cantabria (appears with accent on 'i' in some editions)
     "Cantabria" => "39", "Cantabría" => "39",
-    # Castilla y León
+    # Castile and León
     "Ávila" => "05", "Burgos" => "09", "León" => "24", "Palencia" => "34",
     "Salamanca" => "37", "Segovia" => "40", "Soria" => "42",
     "Valladolid" => "47", "Valladodid" => "47",  # typo in source
@@ -45,7 +45,7 @@ namespace :price_data do
     # Castilla-La Mancha
     "Albacete" => "02", "Ciudad Real" => "13", "Cuenca" => "16",
     "Guadalajara" => "19", "Toledo" => "45",
-    # Cataluña
+    # Catalonia
     "Barcelona" => "08", "Girona" => "17", "Lleida" => "25", "Tarragona" => "43",
     # Comunidad Valenciana (bilingual names in some editions)
     "Alicante" => "03", "Alicante/Alacant" => "03",
@@ -62,13 +62,13 @@ namespace :price_data do
     "Murcia" => "30",
     # Navarra
     "Navarra" => "31",
-    # País Vasco (bilingual names)
+    # Basque Country (bilingual names in source)
     "Álava" => "01", "Araba/Alava" => "01", "Araba/Álava" => "01",
     "Gipuzkoa" => "20", "Guipúzcoa" => "20",
     "Bizkaia" => "48", "Vizcaya" => "48",
     # La Rioja
     "La Rioja" => "26",
-    # Ciudades autónomas
+    # Autonomous cities
     "Ceuta" => "51", "Melilla" => "52"
   }.freeze
 
@@ -80,11 +80,11 @@ namespace :price_data do
     download_if_needed(MITMA_SOURCES[:download_url], path, "MITMA")
 
     unless File.exist?(path)
-      puts "[MITMA] No se pudo obtener el archivo. Abortando."
+      puts "[MITMA] Could not obtain file. Aborting."
       next
     end
 
-    puts "[MITMA] Importando desde #{path}..."
+    puts "[MITMA] Importing from #{path}..."
     require "roo"
     require "roo-xls"
 
@@ -98,11 +98,11 @@ namespace :price_data do
         .sort_by { |s| [ s[:parsed][:year], s[:parsed][:quarter] ] }
 
       if all_sheets.empty?
-        puts "[MITMA] No se encontró ninguna hoja con formato TxAyyyy. Abortando."
+        puts "[MITMA] No sheet matched TxAyyyy pattern. Aborting."
         next
       end
 
-      puts "[MITMA] #{all_sheets.size} hojas a importar " \
+      puts "[MITMA] #{all_sheets.size} sheets to import " \
            "(#{all_sheets.first[:name].strip}…#{all_sheets.last[:name].strip})"
 
       imported = 0
@@ -159,9 +159,9 @@ namespace :price_data do
         end
       end
 
-      puts "[MITMA] Importados: #{imported} registros, errores: #{errors}"
+      puts "[MITMA] Imported: #{imported} rows, errors: #{errors}"
     rescue StandardError => e
-      puts "[MITMA] Error al leer el archivo: #{e.message}"
+      puts "[MITMA] Error reading file: #{e.message}"
       raise
     end
   end
@@ -174,11 +174,11 @@ namespace :price_data do
     download_if_needed(SERPAVI_SOURCES[:download_url], path, "SERPAVI")
 
     unless File.exist?(path)
-      puts "[SERPAVI] No se pudo obtener el archivo. Abortando."
+      puts "[SERPAVI] Could not obtain file. Aborting."
       next
     end
 
-    puts "[SERPAVI] Importando desde #{path}..."
+    puts "[SERPAVI] Importing from #{path}..."
     require "roo"
 
     begin
@@ -194,11 +194,11 @@ namespace :price_data do
         .sort
 
       if year_suffixes.empty?
-        puts "[SERPAVI] No se encontraron columnas ALQM2_LV_M_VC_xx en la cabecera."
+        puts "[SERPAVI] No ALQM2_LV_M_VC_xx columns found in header row."
         next
       end
 
-      puts "[SERPAVI] #{year_suffixes.size} años a importar " \
+      puts "[SERPAVI] #{year_suffixes.size} years to import " \
            "(#{2000 + year_suffixes.first}…#{2000 + year_suffixes.last})"
 
       # Pre-compute column indices for each year so we don't call .index inside the loop
@@ -247,12 +247,12 @@ namespace :price_data do
         end
       rescue StandardError => e
         errors += 1
-        puts "  Fila ignorada: #{e.message}" if errors <= 5
+        puts "  Row skipped: #{e.message}" if errors <= 5
       end
 
-      puts "[SERPAVI] Importados: #{imported} registros, errores: #{errors}"
+      puts "[SERPAVI] Imported: #{imported} rows, errors: #{errors}"
     rescue StandardError => e
-      puts "[SERPAVI] Error al leer el archivo: #{e.message}"
+      puts "[SERPAVI] Error reading file: #{e.message}"
       raise
     end
   end
@@ -266,12 +266,12 @@ namespace :price_data do
     if File.exist?(path)
       age_days = (Time.current - File.mtime(path)) / 86_400
       if age_days < 85
-        puts "[#{label}] Archivo local en caché (#{age_days.to_i} días). Omitiendo descarga."
+        puts "[#{label}] Local cache file (#{age_days.to_i} days old). Skipping download."
         return
       end
-      puts "[#{label}] Archivo local tiene #{age_days.to_i} días (>85). Actualizando..."
+      puts "[#{label}] Local file is #{age_days.to_i} days old (>85). Refreshing..."
     else
-      puts "[#{label}] Descargando desde #{url} ..."
+      puts "[#{label}] Downloading from #{url} ..."
     end
 
     require "open-uri"
@@ -284,10 +284,10 @@ namespace :price_data do
       File.binwrite(path, remote.read)
     end
 
-    puts "[#{label}] Guardado en #{path} (#{(File.size(path) / 1024.0).round(1)} KB)"
+    puts "[#{label}] Saved to #{path} (#{(File.size(path) / 1024.0).round(1)} KB)"
   rescue OpenURI::HTTPError, SocketError, Errno::ECONNREFUSED => e
-    puts "[#{label}] Error al descargar: #{e.message}"
-    puts "[#{label}] Descarga manual desde: #{url}"
+    puts "[#{label}] Download error: #{e.message}"
+    puts "[#{label}] Manual download: #{url}"
   end
 
   # Parses sheet name like "T4A2025" or "T2A2024 " → { year:, quarter: }
@@ -297,7 +297,7 @@ namespace :price_data do
     { quarter: m[1].to_i, year: m[2].to_i }
   end
 
-  # Returns a Float price or nil; handles "n.r" (no reportado) and blank values.
+  # Returns a Float price or nil; handles "n.r" (not reported) and blank values.
   def parse_price(value)
     return nil if value.nil?
     str = value.to_s.strip

@@ -1,7 +1,7 @@
 module Domain
   # Immutable value object representing a price estimation for a property.
   # Calculated from official statistical sources (MITMA + SERPAVI),
-  # dynamically adjusted by the INE Índice de Precios de Vivienda (IPV).
+  # dynamically adjusted by the Spanish INE housing price index (IPV).
   # All values are *estimates* with a typical margin of ±25%.
   PriceEstimate = Data.define(
     :sale_mid,             # Central estimated sale price (€), IPV-adjusted

@@ -21,7 +21,7 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
-  # Kamal con proxy.ssl: false → false en deploy.yml. Con TLS en el borde, RAILS_FORCE_SSL=true, etc.
+  # Kamal: proxy.ssl false → false in deploy.yml. With TLS at the edge, set RAILS_FORCE_SSL=true, etc.
   config.assume_ssl = ActiveModel::Type::Boolean.new.cast(ENV.fetch("RAILS_ASSUME_SSL", "false"))
   config.force_ssl = ActiveModel::Type::Boolean.new.cast(ENV.fetch("RAILS_FORCE_SSL", "false"))
 

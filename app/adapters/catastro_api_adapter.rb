@@ -115,8 +115,8 @@ module Adapters
       lourb = dt.dig("locs", "lous", "lourb") || {}
       loint = lourb["loint"] || {}
 
-      # La SEC (OVCConCiud) usa códigos de delegación/municipio catastral (locat), no los INE (loine).
-      # p. ej. Gijón: loine cp=33 → del=52; Madrid capital: loine cm=79 → mun=900 (locat.cmc).
+      # The cadastre viewer (OVCConCiud) expects cadastral delegation/municipality codes (locat),
+      # not INE codes (loine). E.g. Gijón: loine cp=33 → del=52; Madrid city: loine cm=79 → mun=900 (locat.cmc).
       del, mun = resolve_ovc_locat_codes(dt)
 
       Domain::Property.new(
@@ -137,7 +137,7 @@ module Adapters
       )
     end
 
-    # Consulta_DNP no incluye locat; lo obtenemos de ObtenerMunicipios (caché 7 días).
+    # Consulta_DNP has no locat; we resolve codes via ObtenerMunicipios (7-day cache).
     def resolve_ovc_locat_codes(dt)
       province     = dt["np"].presence
       ine_cp       = dt.dig("loine", "cp").presence
@@ -199,7 +199,7 @@ module Adapters
       end
     end
 
-    # URL oficial de ficha de inmueble (nuevo visor). Ver formato documentado en
+    # Official property sheet URL (new viewer). Format:
     # https://www1.sedecatastro.gob.es/.../OVCConCiud.aspx?del=&mun=&UrbRus=U&RefC=...
     def build_catastro_url(rc, del, mun)
       if del.present? && mun.present?
@@ -213,7 +213,7 @@ module Adapters
       end
     end
 
-    # Catastro suele usar códigos sin ceros a la izquierda en la query (ej. mun=24).
+    # Cadastre query params usually omit leading zeros (e.g. mun=24).
     def normalize_catastro_code_param(value)
       s = value.to_s.strip
       return s unless s.match?(/\A\d+\z/)

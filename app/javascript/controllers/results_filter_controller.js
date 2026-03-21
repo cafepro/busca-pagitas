@@ -102,7 +102,7 @@ export default class extends Controller {
       this.clearDoorTarget.classList.toggle("hidden", !this.activeDoor)
     }
 
-    // Badge "activo" en la cabecera y ocultamos el summary cuando hay filtro
+    // Active badge in the header; hide the summary when a filter is applied
     const anyActive = !!(this.activeFloor || this.activeDoor)
     if (this.hasActiveIndicatorTarget) {
       this.activeIndicatorTarget.classList.toggle("hidden", !anyActive)

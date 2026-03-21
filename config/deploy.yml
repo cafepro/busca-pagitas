@@ -31,7 +31,7 @@ env:
   secret:
     - RAILS_MASTER_KEY
   clear:
-    # HTTP en el borde (proxy.ssl: false). Activa RAILS_FORCE_SSL/RAILS_ASSUME_SSL cuando pongas ssl: true.
+    # HTTP at the edge (proxy.ssl: false). Enable RAILS_FORCE_SSL/RAILS_ASSUME_SSL when ssl: true.
     RAILS_FORCE_SSL: false
     RAILS_ASSUME_SSL: false
 

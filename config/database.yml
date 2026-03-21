@@ -17,8 +17,8 @@ development:
 # re-generated from your development database when you run "rake".
 # Do not set this db to the same as development or production.
 #
-# Debe declarar las mismas BDs que production (queue/cache/cable): tareas como
-# db:schema:load:queue dependen de db:test:purge:queue y necesitan config no nil.
+# Must declare the same databases as production (queue/cache/cable): tasks such as
+# db:schema:load:queue chain db:test:purge:queue and require non-nil configs.
 test:
   primary:
     <<: *default

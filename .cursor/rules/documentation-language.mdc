@@ -1,0 +1,13 @@
+---
+description: README and code comments must be written in English
+alwaysApply: true
+---
+
+# Documentation language
+
+- **README** (and other root docs such as `CONTRIBUTING.md`): write in **English**.
+- **Code comments** (`#` in Ruby, `//` / `/* */` in JS, `<%# %>` in ERB, shell `#`): write in **English**.
+- **User-facing copy** stays in the product locale (this app uses `config/locales/es.yml` for Spanish UI). Do not Englishify error messages or translations unless the product language changes.
+- **Data literals** (API responses, official region names, regex for Spanish street types, hash keys from external sources) stay as required by the domain; add an English comment above when the value is non-obvious.
+
+When adding new files, default to English for comments and project docs.

@@ -56,45 +56,43 @@ Business logic lives exclusively in use cases and adapters. Controllers and mode
 
 ## Requirements
 
-- [rbenv](https://github.com/rbenv/rbenv) (recomendado para gestionar versiones de Ruby)
-- Ruby 3.3+ (ver `.ruby-version`)
+- [rbenv](https://github.com/rbenv/rbenv) (recommended for Ruby version management)
+- Ruby 3.3+ (see `.ruby-version`)
 - SQLite 3
 
 ## Setup
 
-### 1. Instalar Ruby con rbenv
+### 1. Install Ruby with rbenv
 
 ```bash
-# Instalar rbenv y ruby-build (macOS con Homebrew)
+# Install rbenv and ruby-build (macOS with Homebrew)
 brew install rbenv ruby-build
 
-# Añadir rbenv al shell (añadir también al ~/.zshrc o ~/.bashrc)
+# Initialise rbenv in the shell (also add to ~/.zshrc or ~/.bashrc)
 eval "$(rbenv init -)"
 
-# Instalar la versión de Ruby del proyecto
+# Install the Ruby version from the project
 rbenv install
 ```
 
-### 2. Instalar dependencias y preparar la base de datos
+### 2. Install dependencies and prepare the database
 
 ```bash
-# Instalar las gemas
 bundle install
 
-# Crear las tablas de la base de datos
 bin/rails db:migrate
 
-# Importar los datos de precios de referencia (descarga Excel de MITMA/SERPAVI)
+# Import reference price data (downloads MITMA/SERPAVI Excel sources)
 bin/rails price_data:import_all
 ```
 
-### 3. Arrancar el servidor
+### 3. Start the app
 
 ```bash
 bin/dev
 ```
 
-El servidor estará disponible en `http://localhost:3000`. El comando `bin/dev` arranca en paralelo el servidor Rails y el watcher de Tailwind CSS (definido en `Procfile.dev`).
+Open `http://localhost:3000`. `bin/dev` runs the Rails server and the Tailwind CSS watcher in parallel (see `Procfile.dev`).
 
 ## Running Tests
 
@@ -121,6 +119,11 @@ If logs show **`Could not find table 'solid_queue_recurring_tasks'`** and Puma e
 Manual fix on the server:
 
 `bin/kamal app exec -r web -- env DISABLE_DATABASE_ENVIRONMENT_CHECK=1 bin/rails db:schema:load:queue` (repeat for `cache` / `cable` if needed).
+
+## Contributing
+
+- **Documentation** (this README, etc.) and **code comments** are in **English**.
+- **UI copy** for this app is Spanish via `config/locales/es.yml`.
 
 ## Notes
 

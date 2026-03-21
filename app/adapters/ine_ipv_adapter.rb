@@ -1,5 +1,5 @@
 module Adapters
-  # Fetches the INE Índice de Precios de la Vivienda (IPV) — table 76201.
+  # Fetches the Spanish INE housing price index (IPV; INE table 76201).
   # https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/76201
   #
   # The IPV is a quarterly index (base 2015 = 100) published by INE for each
@@ -44,7 +44,7 @@ module Adapters
       all_series&.dig(ccaa_name)
     end
 
-    # Fetches and caches all CCAA "General. Índice" series.
+    # Fetches and caches all CCAA series whose INE label matches /General\. Índice/.
     # Returns Hash: { ccaa_name => [{year:, quarter:, index:}, ...] }
     def fetch_all_ccaa_data
       Rails.cache.fetch(CACHE_KEY, expires_in: CACHE_TTL) do
