@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* ── Tom Select — Tailwind-compatible overrides ──────────────────── */
+
+.ts-wrapper {
+  @apply w-full;
+}
+
+.ts-control {
+  @apply rounded-lg border border-slate-300 bg-white text-sm cursor-pointer shadow-none;
+  padding: 0.5rem 0.75rem !important;
+  min-height: unset !important;
+}
+
+.ts-wrapper.focus .ts-control {
+  @apply border-blue-500 ring-2 ring-blue-500 outline-none;
+  box-shadow: none !important;
+}
+
+.ts-wrapper.disabled .ts-control {
+  @apply bg-slate-100 text-slate-400 cursor-not-allowed opacity-70;
+}
+
+.ts-dropdown {
+  @apply border border-slate-200 rounded-lg shadow-lg bg-white text-sm mt-1 z-50;
+}
+
+.ts-dropdown .ts-dropdown-content {
+  @apply max-h-64;
+}
+
+.ts-dropdown .option {
+  @apply px-3 py-2 cursor-pointer text-slate-700;
+}
+
+.ts-dropdown .option:hover,
+.ts-dropdown .option.active {
+  @apply bg-blue-50 text-blue-700;
+}
+
+.ts-dropdown .option.selected {
+  @apply font-medium text-blue-800 bg-blue-50;
+}
+
+.ts-wrapper .ts-control .item {
+  @apply text-slate-800;
+}
+
+/* Search input inside the control */
+.ts-control input {
+  @apply text-sm text-slate-700;
+  line-height: 1.4;
+}
+
+/* Hide default caret arrow (we keep Tom Select's) */
+.ts-wrapper::after {
+  display: none;
+}

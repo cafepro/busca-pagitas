@@ -1,0 +1,9 @@
+<%# Numbered page link -%>
+<% if page.current? %>
+  <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm font-semibold bg-blue-600 text-white">
+    <%= page %>
+  </span>
+<% else %>
+  <%= link_to page, url, rel: page.rel,
+        class: "inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm text-slate-600 hover:bg-slate-100 transition-colors" %>
+<% end %>

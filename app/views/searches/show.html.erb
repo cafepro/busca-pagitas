@@ -1,0 +1,305 @@
+<% content_for :title, t(".page_title", rc: @rc) %>
+
+<div class="max-w-3xl mx-auto space-y-6">
+
+  <div class="flex items-center gap-4">
+    <% if @back_to_results %>
+      <%= link_to @back_to_results, class: "text-sm text-blue-600 hover:underline" do %>
+        ← Volver al listado
+      <% end %>
+      <span class="text-slate-200">|</span>
+    <% end %>
+    <%= link_to t("app.back_link"), root_path, class: "text-sm text-slate-400 hover:underline" %>
+  </div>
+
+  <!-- ── DATOS CATASTRALES ─────────────────────────────────────────── -->
+  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="bg-blue-600 px-6 py-4">
+      <h2 class="text-white font-semibold text-lg"><%= t(".sections.cadastral.heading") %></h2>
+      <p class="text-blue-100 text-xs mt-0.5"><%= t(".sections.cadastral.source_note") %></p>
+    </div>
+    <div class="p-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <%= catastro_row t(".cadastral_labels.rc"),               @property.rc,
+              copy: true, hint: t(".hints.rc") %>
+        <%= catastro_row t(".cadastral_labels.address"),          @property.address %>
+        <%= catastro_row t(".cadastral_labels.surface_area"),
+              (@property.surface_area ? t(".cadastral_labels.surface_area_value", value: @property.surface_area) : nil),
+              hint: t(".hints.surface_area") %>
+        <%= catastro_row t(".cadastral_labels.use"),              @property.use,
+              hint: t(".hints.use") %>
+        <%= catastro_row t(".cadastral_labels.construction_year"), @property.construction_year,
+              hint: t(".hints.construction_year") %>
+        <%= catastro_row t(".cadastral_labels.staircase"),        @property.staircase %>
+        <%= catastro_row t(".cadastral_labels.postal_code"),      @property.postal_code %>
+        <%= catastro_row t(".cadastral_labels.municipality"),     @property.municipality %>
+        <%= catastro_row t(".cadastral_labels.province"),         @property.province %>
+        <%= catastro_row t(".cadastral_labels.building_type"),    format_coefficient(@property.building_type),
+              hint: t(".hints.building_type") %>
+      </div>
+
+      <%# Links a la Sede del Catastro %>
+      <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-3 flex-wrap">
+        <% if @property.catastro_url %>
+          <a href="<%= @property.catastro_url %>" target="_blank" rel="noopener"
+             class="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:underline font-medium">
+            <%= t(".cadastral_labels.catastro_link") %>
+          </a>
+          <span class="hidden sm:inline text-slate-200">·</span>
+        <% end %>
+        <% if @property.reference_value_url %>
+          <div>
+            <a href="<%= @property.reference_value_url %>" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:underline font-medium">
+              <%= t(".cadastral_labels.reference_value_link") %>
+            </a>
+            <p class="text-xs text-slate-400 mt-0.5"><%= t(".cadastral_labels.reference_value_note") %></p>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ESTIMACIÓN DE PRECIO ──────────────────────────────────────── -->
+  <% if @price_estimate %>
+  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="bg-emerald-600 px-6 py-4">
+      <h2 class="text-white font-semibold text-lg"><%= t(".sections.price.heading") %></h2>
+      <p class="text-emerald-100 text-xs mt-0.5">
+        <%= t(".price_source_note", area: @property.surface_area) %>
+        <% if @price_estimate.sale_mid %><%= t(".price_source_mitma") %><% end %>
+        <% if @price_estimate.sale_mid && @price_estimate.rent_mid %><%= t(".price_source_separator") %><% end %>
+        <% if @price_estimate.rent_mid %><%= t(".price_source_serpavi") %><% end %>
+      </p>
+      <% if @price_estimate.ipv_adjustment_pct %>
+        <% pct = @price_estimate.ipv_adjustment_pct; sign = pct >= 0 ? "+" : "" %>
+        <div class="mt-2 inline-flex items-center gap-1.5 text-xs bg-emerald-700 text-emerald-100 rounded-full px-3 py-1">
+          <span>📈</span>
+          <%= t(".sections.price.ipv_adjusted", quarter: @price_estimate.ipv_quarter, sign: sign, pct: pct.abs) %>
+        </div>
+      <% end %>
+    </div>
+    <div class="p-6">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <% if @price_estimate.sale_mid %>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-4">
+          <div class="text-sm text-emerald-700 font-medium mb-1"><%= t(".sections.price.sale.label") %></div>
+          <div class="text-3xl font-bold text-emerald-800">
+            <%= number_to_currency(@price_estimate.sale_mid, unit: "€", format: "%n %u", separator: ",", delimiter: ".") %>
+          </div>
+          <div class="text-xs text-emerald-600 mt-1">
+            <%= t(".sections.price.sale.range",
+                  min: number_to_currency(@price_estimate.sale_min, unit: "€", format: "%n %u", separator: ",", delimiter: "."),
+                  max: number_to_currency(@price_estimate.sale_max, unit: "€", format: "%n %u", separator: ",", delimiter: ".")) %>
+          </div>
+          <% if @price_estimate.sale_source_year %>
+            <div class="text-xs text-slate-400 mt-2">
+              <% if @price_estimate.sale_source_quarter %>
+                <%= t(".sections.price.sale.source", year: @price_estimate.sale_source_year, quarter: @price_estimate.sale_source_quarter) %>
+              <% else %>
+                <%= t(".sections.price.sale.source_no_quarter", year: @price_estimate.sale_source_year) %>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+        <% end %>
+
+        <% if @price_estimate.rent_mid %>
+        <div class="rounded-xl bg-sky-50 border border-sky-100 p-4">
+          <div class="text-sm text-sky-700 font-medium mb-1"><%= t(".sections.price.rent.label") %></div>
+          <div class="text-3xl font-bold text-sky-800">
+            <%= number_to_currency(@price_estimate.rent_mid, unit: "€/mes", format: "%n %u", separator: ",", delimiter: ".") %>
+          </div>
+          <div class="text-xs text-sky-600 mt-1">
+            <%= t(".sections.price.rent.range",
+                  min: number_to_currency(@price_estimate.rent_min, unit: "€", format: "%n %u", separator: ",", delimiter: "."),
+                  max: number_to_currency(@price_estimate.rent_max, unit: "€", format: "%n %u", separator: ",", delimiter: ".")) %>
+          </div>
+          <% if @price_estimate.rent_source_year %>
+            <div class="text-xs text-slate-400 mt-2"><%= t(".sections.price.rent.source", year: @price_estimate.rent_source_year) %></div>
+          <% end %>
+        </div>
+        <% end %>
+      </div>
+
+      <div class="mt-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-800">
+        <%= t(".sections.price.disclaimer_html", url: @property.reference_value_url).html_safe %>
+      </div>
+    </div>
+  </section>
+  <% end %>
+
+  <!-- ── EVOLUCIÓN DE PRECIOS ─────────────────────────────────────── -->
+  <% if @price_trend %>
+  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="bg-indigo-600 px-6 py-4">
+      <h2 class="text-white font-semibold text-lg"><%= t(".sections.trend.heading") %></h2>
+      <p class="text-indigo-100 text-xs mt-0.5"><%= t(".sections.trend.source_note") %></p>
+    </div>
+    <div class="p-6">
+      <div id="price-trend-chart" class="w-full" style="min-height: 320px;"></div>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const saleRaw = <%= @price_trend[:sale].to_json.html_safe %>;
+      const rentRaw = <%= @price_trend[:rent].to_json.html_safe %>;
+
+      const hasSale = saleRaw.length > 0;
+      const hasRent = rentRaw.length > 0;
+
+      // Convert quarterly label "2005 T1" → timestamp (first month of that quarter).
+      // Quarter→month offsets: T1=Jan(0), T2=Apr(3), T3=Jul(6), T4=Oct(9)
+      const qMonth = { "1": 0, "2": 3, "3": 6, "4": 9 };
+      function saleTs(label) {
+        const [year, q] = label.split(" T");
+        return Date.UTC(parseInt(year), qMonth[q] || 0, 1);
+      }
+
+      // Convert annual label "2011" → timestamp (1 Jan of that year).
+      function rentTs(label) {
+        return Date.UTC(parseInt(label), 0, 1);
+      }
+
+      const series = [];
+      const yaxis  = [];
+
+      if (hasSale) {
+        series.push({
+          name: "<%= t(".sections.trend.sale_series") %>",
+          data: saleRaw.map(d => [saleTs(d.label), d.price_per_sqm])
+        });
+        yaxis.push({
+          seriesName: "<%= t(".sections.trend.sale_series") %>",
+          title: { text: "<%= t(".sections.trend.sale_axis") %>", style: { color: "#059669" } },
+          labels: { formatter: v => Math.round(v) + " €/m²", style: { colors: "#059669" } }
+        });
+      }
+
+      if (hasRent) {
+        series.push({
+          name: "<%= t(".sections.trend.rent_series") %>",
+          data: rentRaw.map(d => [rentTs(d.label), d.price_per_sqm])
+        });
+        yaxis.push({
+          seriesName: "<%= t(".sections.trend.rent_series") %>",
+          opposite: hasSale,
+          decimalsInFloat: 2,
+          title: { text: "<%= t(".sections.trend.rent_axis") %>", style: { color: "#0284c7" } },
+          labels: { formatter: v => v.toFixed(2) + " €/m²", style: { colors: "#0284c7" } }
+        });
+      }
+
+      const options = {
+        chart: {
+          type: "line",
+          height: 320,
+          toolbar: { show: false },
+          zoom: { enabled: false },
+          fontFamily: "inherit"
+        },
+        series: series,
+        xaxis: {
+          type: "datetime",
+          labels: {
+            rotate: -30,
+            style: { fontSize: "11px" },
+            datetimeFormatter: { year: "yyyy", month: "MMM yy", day: "dd MMM" }
+          },
+          tickAmount: 10
+        },
+        yaxis: yaxis,
+        stroke: { width: 2, curve: "smooth" },
+        colors: ["#059669", "#0284c7"],
+        legend: { position: "top" },
+        tooltip: {
+          shared: true,
+          x: { format: "MMM yyyy" },
+          y: [
+            hasSale ? { formatter: v => v != null ? Math.round(v) + " €/m²" : "–" } : null,
+            hasRent ? { formatter: v => v != null ? v.toFixed(2) + " €/m²/mes" : "–" } : null
+          ].filter(Boolean)
+        },
+        grid: { borderColor: "#e2e8f0" }
+      };
+
+      const chart = new ApexCharts(document.getElementById("price-trend-chart"), options);
+      chart.render();
+    })();
+  </script>
+  <% end %>
+
+  <!-- ── AYUDAS DISPONIBLES ────────────────────────────────────────── -->
+  <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="bg-violet-600 px-6 py-4">
+      <h2 class="text-white font-semibold text-lg"><%= t(".sections.subsidies.heading") %></h2>
+      <p class="text-violet-100 text-xs mt-0.5"><%= t(".sections.subsidies.source_note") %></p>
+    </div>
+    <div class="p-6">
+      <% if @subsidies.any? %>
+        <div class="space-y-3">
+          <% @subsidies.each do |sub| %>
+            <div class="rounded-xl border border-slate-100 bg-slate-50 p-4">
+              <!-- Cabecera de la ayuda -->
+              <div class="flex items-start justify-between gap-4">
+                <div class="flex-1 min-w-0">
+                  <div class="font-medium text-slate-800 text-sm leading-snug"><%= sub.title %></div>
+                  <% if sub.organism.present? %>
+                    <div class="text-xs text-slate-500 mt-0.5"><%= sub.organism %></div>
+                  <% end %>
+                  <% if sub.region.present? %>
+                    <div class="mt-1.5 text-xs text-slate-400">
+                      <%= t(".sections.subsidies.region_label") %> <strong class="text-slate-600"><%= sub.region %></strong>
+                    </div>
+                  <% end %>
+                </div>
+                <% if sub.url.present? %>
+                  <a href="<%= sub.url %>" target="_blank" rel="noopener"
+                    class="shrink-0 text-xs bg-violet-50 text-violet-700 border border-violet-200 rounded-lg px-3 py-1.5 hover:bg-violet-100 transition-colors font-medium whitespace-nowrap">
+                    <%= t(".sections.subsidies.view_link") %>
+                  </a>
+                <% end %>
+              </div>
+
+              <!-- Desplegable de requisitos (carga lazy con Turbo Frame) -->
+              <% if sub.id.present? %>
+              <details class="group mt-2">
+                <summary class="list-none cursor-pointer flex items-center gap-1.5 text-xs text-violet-600 hover:text-violet-800 select-none w-fit">
+                  <svg class="w-3 h-3 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                  </svg>
+                  Ver requisitos
+                </summary>
+
+                <turbo-frame id="subsidy-detail-<%= sub.id %>"
+                             src="<%= subsidy_detail_path(sub.id) %>"
+                             loading="lazy">
+                  <div class="mt-3 pt-3 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-400">
+                    <svg class="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"/>
+                    </svg>
+                    Cargando…
+                  </div>
+                </turbo-frame>
+              </details>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+        <div class="mt-4 text-xs text-slate-400">
+          <%= t(".sections.subsidies.filtered_note", province: @provincia) %>
+          <a href="https://www.infosubvenciones.es" target="_blank" class="underline ml-1"><%= t(".sections.subsidies.all_bdns_link") %></a>
+        </div>
+      <% else %>
+        <p class="text-slate-500 text-sm"><%= t(".sections.subsidies.empty", province: @provincia) %></p>
+        <a href="https://www.infosubvenciones.es" target="_blank" rel="noopener"
+          class="inline-block mt-3 text-sm text-violet-600 hover:underline">
+          <%= t(".sections.subsidies.manual_search") %>
+        </a>
+      <% end %>
+    </div>
+  </section>
+
+</div>

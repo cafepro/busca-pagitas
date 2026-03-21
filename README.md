@@ -1,0 +1,99 @@
+# Catastro Plus
+
+A Ruby on Rails web application that aggregates Spanish government public data to give citizens a comprehensive overview of any property: cadastral details, estimated market prices, and available housing subsidies — all from a single search.
+
+## Features
+
+- **Search by address** — find all cadastral units at a given street and number, with client-side filtering by floor and door
+- **Search by cadastral reference (RC)** — look up any property directly using its 20-character reference code
+- **Cadastral data** — reference code, address, built surface area, primary use, construction year, staircase, postal code, and participation coefficient, sourced from the Catastro public API
+- **Price estimates** — indicative sale and rental prices based on official MITMA and SERPAVI datasets, dynamically adjusted with the INE Housing Price Index (IPV)
+- **Price trend charts** — historical sale and rental price evolution over the last 15 years, rendered with ApexCharts
+- **Housing subsidies** — active grant calls from the BDNS (Base de Datos Nacional de Subvenciones) filtered by province and municipality, with lazy-loaded detail panels via Turbo Frames
+- **Street name autocomplete** — powered by the Catastro `ObtenerCallejero` endpoint with server-side caching
+
+## Architecture
+
+The project follows a **hexagonal architecture** pattern:
+
+```
+app/
+├── controllers/       # Thin Rails controllers (orchestration only)
+├── domain/            # Immutable value objects (Property, Subsidy, PriceEstimate…)
+├── use_cases/         # Application logic (SearchProperties, EstimatePropertyPrice…)
+├── adapters/          # External API clients (CatastroApiAdapter, BdnsApiAdapter…)
+├── models/            # ActiveRecord models for price data (MitmaPrice, SerpaviPrice)
+└── javascript/
+    └── controllers/   # Stimulus controllers (address-form, results-filter, clipboard…)
+```
+
+Business logic lives exclusively in use cases and adapters. Controllers and models are kept thin. All user-facing strings are centralised in `config/locales/es.yml`.
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Ruby on Rails 8 |
+| Language | Ruby 3.3 |
+| Database | SQLite (via Litestack) |
+| Frontend | Hotwire (Turbo + Stimulus), Tailwind CSS v4 |
+| HTTP client | Faraday |
+| Charts | ApexCharts |
+| Dropdowns | Tom Select |
+| Pagination | Kaminari |
+| Testing | Minitest + WebMock |
+| Deployment | Kamal |
+
+## Data Sources
+
+| Data | Source |
+|---|---|
+| Cadastral properties | [Sede Electrónica del Catastro](https://www.catastro.hacienda.gob.es) — public JSON REST API |
+| Sale prices | [MITMA](https://www.mitma.gob.es) — quarterly appraisal data imported from Excel |
+| Rental reference prices | [SERPAVI](https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi) — annual P25/P50/P75 data imported from Excel |
+| Price index adjustment | [INE IPV](https://www.ine.es) — Housing Price Index via `servicios.ine.es/wstempus` |
+| Subsidies | [BDNS](https://www.infosubvenciones.es) — public REST API |
+
+## Requirements
+
+- Ruby 3.3+
+- Node.js (for Tailwind CSS build)
+- SQLite 3
+
+## Setup
+
+```bash
+# Install dependencies
+bundle install
+
+# Set up the database
+bin/rails db:prepare
+
+# Import price reference data (downloads Excel files from MITMA/SERPAVI)
+bin/rails price_data:import_all
+
+# Start the development server
+bin/rails server
+```
+
+The app will be available at `http://localhost:3000`.
+
+## Running Tests
+
+```bash
+bin/rails test
+```
+
+## Deployment
+
+The project is configured for deployment with [Kamal](https://kamal-deploy.org). Update `config/deploy.yml` with your server IP, registry credentials, and domain before deploying.
+
+```bash
+bin/kamal deploy
+```
+
+## Notes
+
+- Protected cadastral data (official assessed value, ownership) is **not** accessible via the public API and is therefore not shown.
+- Price estimates are **indicative only** and do not constitute an official appraisal.
+- The BDNS subsidy filter uses parallel HTTP requests to check open deadlines; expired calls are automatically excluded.

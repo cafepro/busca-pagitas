@@ -1,0 +1,138 @@
+<% content_for :title, t(".page_title") %>
+
+<div class="max-w-2xl mx-auto">
+  <!-- Hero -->
+  <div class="text-center mb-10">
+    <h1 class="text-4xl font-bold text-slate-900 mb-3"><%= t(".heading") %></h1>
+    <p class="text-slate-500 text-lg">
+      <%= t(".subheading") %><br>
+      <span class="text-sm"><%= t(".subheading_sources") %></span>
+    </p>
+  </div>
+
+  <!-- Search card with tabs -->
+  <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden"
+       data-controller="search-tabs"
+       data-search-tabs-active-tab-value="<%= @active_tab || 'address' %>">
+
+    <!-- Tabs -->
+    <div class="flex border-b border-slate-200">
+      <button type="button"
+              data-action="click->search-tabs#showAddress"
+              data-search-tabs-target="addressTab"
+              class="flex-1 py-3 px-4 text-sm font-medium text-blue-600 border-b-2 border-blue-600 bg-slate-50 transition-colors">
+        <%= t(".tabs.by_address") %>
+      </button>
+      <button type="button"
+              data-action="click->search-tabs#showRc"
+              data-search-tabs-target="rcTab"
+              class="flex-1 py-3 px-4 text-sm font-medium text-slate-500 border-b-2 border-transparent hover:text-slate-700 transition-colors">
+        <%= t(".tabs.by_rc") %>
+      </button>
+    </div>
+
+    <!-- Error messages (shared) -->
+    <% if @errors&.any? %>
+      <div class="mx-6 mt-5 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800 space-y-1">
+        <% @errors.each do |err| %>
+          <div>• <%= err %></div>
+        <% end %>
+      </div>
+    <% end %>
+
+    <!-- ── Panel: búsqueda por dirección ────────────────────────────── -->
+    <div data-search-tabs-target="addressPanel" class="p-6 sm:p-8">
+      <%= form_with url: search_path, method: :post, data: { controller: "address-form" } do |f| %>
+
+        <!-- Provincia + Municipio -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <div>
+            <%= f.label :provincia, t(".form.labels.provincia"), class: "block text-sm font-medium text-slate-700 mb-1" %>
+            <%= f.select :provincia,
+              options_for_select([[t(".form.placeholders.provincia_blank"), ""]] + @provinces.map { |p| [p[:name].capitalize, p[:name]] }, @provincia),
+              {},
+              data: { address_form_target: "provincia" } %>
+          </div>
+          <div>
+            <%= f.label :municipio, t(".form.labels.municipio"), class: "block text-sm font-medium text-slate-700 mb-1" %>
+            <select name="municipio" id="municipio"
+              data-address-form-target="municipio"
+              data-preselected="<%= @municipio %>">
+              <option value=""><%= t(".form.placeholders.municipio_blank") %></option>
+            </select>
+            <%= f.hidden_field :muni_code, value: @muni_code, data: { address_form_target: "muniCode" } %>
+          </div>
+        </div>
+
+        <!-- Tipo de vía + Calle + Número -->
+        <div class="flex gap-3 items-start mb-6">
+          <div class="w-36 shrink-0">
+            <%= f.label :tipo_via, t(".form.labels.tipo_via"), class: "block text-sm font-medium text-slate-700 mb-1" %>
+            <%= f.select :tipo_via,
+              options_for_select([
+                %w[Calle CL], %w[Avenida AV], %w[Paseo PO], %w[Plaza PZ],
+                %w[Camino CM], %w[Carretera CR], %w[Ronda RD], %w[Travesía TR],
+                %w[Urbanización UR], ["Otro", "OT"]
+              ], @tipo_via.presence || "CL"),
+              {},
+              class: "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
+              data: { address_form_target: "tipoVia" } %>
+          </div>
+          <div class="flex-1 min-w-0">
+            <%= f.label :calle, t(".form.labels.calle"), class: "block text-sm font-medium text-slate-700 mb-1" %>
+            <%= f.text_field :calle, value: @calle, placeholder: t(".form.placeholders.calle"),
+              class: "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500",
+              data: { address_form_target: "calle" },
+              autocomplete: "off" %>
+            <p class="text-xs text-slate-400 mt-1"><%= t(".form.hints.calle") %></p>
+          </div>
+          <div class="w-20 shrink-0">
+            <%= f.label :numero, t(".form.labels.numero"), class: "block text-sm font-medium text-slate-700 mb-1" %>
+            <%= f.text_field :numero, value: @numero, placeholder: t(".form.placeholders.numero"),
+              class: "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" %>
+          </div>
+        </div>
+
+        <%= f.submit t(".form.submit"),
+          class: "w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors cursor-pointer text-sm" %>
+      <% end %>
+    </div>
+
+    <!-- ── Panel: búsqueda por referencia catastral ──────────────────── -->
+    <div data-search-tabs-target="rcPanel" class="hidden p-6 sm:p-8">
+      <%= form_with url: search_rc_path, method: :post do |f| %>
+
+        <div class="mb-6">
+          <%= f.label :rc, t(".form.labels.rc"), class: "block text-sm font-medium text-slate-700 mb-1" %>
+          <%= f.text_field :rc, value: @rc_input,
+            placeholder: t(".form.placeholders.rc"),
+            maxlength: 20,
+            class: "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono tracking-wider uppercase",
+            autocomplete: "off",
+            data: { action: "input->search-tabs#uppercaseRc" } %>
+          <p class="text-xs text-slate-400 mt-1"><%= t(".form.hints.rc") %></p>
+        </div>
+
+        <%= f.submit t(".form.submit_rc"),
+          class: "w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors cursor-pointer text-sm" %>
+      <% end %>
+    </div>
+
+  </div>
+
+  <!-- Info boxes -->
+  <div class="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="font-semibold text-slate-700 mb-1"><%= t(".features.cadastral.title") %></div>
+      <div class="text-slate-500"><%= t(".features.cadastral.description") %></div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="font-semibold text-slate-700 mb-1"><%= t(".features.price.title") %></div>
+      <div class="text-slate-500"><%= t(".features.price.description") %></div>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+      <div class="font-semibold text-slate-700 mb-1"><%= t(".features.subsidies.title") %></div>
+      <div class="text-slate-500"><%= t(".features.subsidies.description") %></div>
+    </div>
+  </div>
+</div>

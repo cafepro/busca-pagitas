@@ -1,0 +1,199 @@
+<% content_for :title, t(".page_title") %>
+
+
+<div class="max-w-2xl mx-auto" data-controller="results-filter">
+
+  <!-- ── Cabecera + link nueva búsqueda ────────────────────────────── -->
+  <div class="flex items-center gap-4 mb-5">
+    <%= link_to t("app.back_link"), root_path, class: "text-sm text-blue-600 hover:underline" %>
+  </div>
+
+  <div class="mb-4">
+    <h1 class="text-2xl font-bold text-slate-900 mb-1"><%= t(".heading") %></h1>
+    <p class="text-slate-500 text-sm"><%= t(".select_prompt") %></p>
+  </div>
+
+  <!-- ── Filtros dinámicos (colapsables) ──────────────────────────── -->
+  <% if @all_floors.any? || @all_doors.any? %>
+  <div class="bg-white rounded-xl border border-slate-200 mb-4 overflow-hidden"
+       data-results-filter-target="filterPanel">
+
+    <!-- Cabecera / toggle -->
+    <button
+      type="button"
+      data-action="click->results-filter#toggleFilters"
+      data-results-filter-target="filterToggle"
+      class="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-slate-50 transition-colors">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2a1 1 0 01-.293.707L13 13.414V19a1 1 0 01-.553.894l-4 2A1 1 0 017 21v-7.586L3.293 6.707A1 1 0 013 6V4z"/>
+        </svg>
+        <span class="text-sm font-medium text-slate-600">Filtrar</span>
+        <!-- Resumen de filtros activos -->
+        <span class="text-xs text-slate-400"
+              data-results-filter-target="filterSummary">
+          <% parts = [] %>
+          <% parts << "#{@all_floors.size} planta#{@all_floors.size == 1 ? '' : 's'}" if @all_floors.any? %>
+          <% parts << "#{@all_doors.size} puerta#{@all_doors.size == 1 ? '' : 's'}" if @all_doors.any? %>
+          <%= parts.join(", ") %>
+        </span>
+        <!-- Badges de filtro activo -->
+        <span class="hidden text-xs bg-blue-600 text-white rounded-full px-2 py-0.5 font-medium"
+              data-results-filter-target="activeIndicator">
+          activo
+        </span>
+      </div>
+      <svg data-results-filter-target="chevron"
+           class="w-4 h-4 text-slate-400 transition-transform duration-200"
+           fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+      </svg>
+    </button>
+
+    <!-- Contenido colapsable -->
+    <div class="hidden border-t border-slate-100 px-4 py-3 space-y-3"
+         data-results-filter-target="filterBody">
+      <% if @all_floors.any? %>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-slate-500 w-12 shrink-0">Planta</span>
+        <button
+          data-action="click->results-filter#clearFloor"
+          data-results-filter-target="clearFloor"
+          class="hidden text-xs px-3 py-1 rounded-full border border-slate-200 text-slate-400 hover:bg-slate-50 transition-colors">
+          Todas
+        </button>
+        <% @all_floors.each do |f| %>
+          <button
+            data-action="click->results-filter#filterFloor"
+            data-floor="<%= f %>"
+            data-results-filter-target="floorBtn"
+            class="text-xs px-3 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-300 transition-colors">
+            <%= floor_label(f) %>
+          </button>
+        <% end %>
+      </div>
+      <% end %>
+
+      <% if @all_doors.any? %>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-medium text-slate-500 w-12 shrink-0">Puerta</span>
+        <button
+          data-action="click->results-filter#clearDoor"
+          data-results-filter-target="clearDoor"
+          class="hidden text-xs px-3 py-1 rounded-full border border-slate-200 text-slate-400 hover:bg-slate-50 transition-colors">
+          Todas
+        </button>
+        <% @all_doors.each do |d| %>
+          <button
+            data-action="click->results-filter#filterDoor"
+            data-door="<%= d %>"
+            data-results-filter-target="doorBtn"
+            class="text-xs px-3 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-blue-50 hover:border-blue-300 transition-colors">
+            <%= door_label(d) %>
+          </button>
+        <% end %>
+      </div>
+      <% end %>
+    </div>
+
+  </div>
+  <% end %>
+
+  <!-- ── Contador de resultados ────────────────────────────────────── -->
+  <p class="text-xs text-slate-400 mb-3"
+     data-results-filter-target="counter">
+    <% if @properties.total_pages > 1 %>
+      <%= @total_count %> inmueble<%= @total_count == 1 ? "" : "s" %> ·
+      Página <%= @properties.current_page %> de <%= @properties.total_pages %>
+    <% else %>
+      <%= @total_count %> inmueble<%= @total_count == 1 ? "" : "s" %>
+    <% end %>
+  </p>
+
+  <!-- ── Listado ────────────────────────────────────────────────────── -->
+  <div class="space-y-2" data-results-filter-target="list">
+    <% @properties.each do |prop| %>
+      <%= link_to property_path(prop.rc,
+                  provincia: @provincia, municipio: @municipio, muni_code: @muni_code,
+                  tipo_via: params[:tipo_via], calle: params[:calle], numero: params[:numero],
+                  bloque: params[:bloque], escalera: params[:escalera],
+                  planta: params[:planta], puerta: params[:puerta]),
+            class: "property-card block bg-white rounded-xl border border-slate-200 hover:border-blue-400 hover:shadow-sm transition-all p-4",
+            data: { floor: prop.floor.to_s, door: prop.door.to_s } do %>
+
+        <div class="flex items-center gap-4">
+
+          <!-- Planta + puerta badge -->
+          <div class="flex flex-col items-center justify-center w-14 shrink-0 text-center">
+            <% if prop.floor.present? %>
+              <span class="text-lg font-bold text-blue-700 leading-none">
+                <%= floor_label(prop.floor) %>
+              </span>
+            <% else %>
+              <span class="text-lg font-bold text-slate-300 leading-none">–</span>
+            <% end %>
+            <% if prop.door.present? %>
+              <span class="mt-0.5 text-xs font-medium text-slate-500 bg-slate-100 rounded px-1.5 py-0.5 leading-none">
+                <%= door_label(prop.door) %>
+              </span>
+            <% end %>
+          </div>
+
+          <!-- Separador vertical -->
+          <div class="w-px self-stretch bg-slate-100 shrink-0"></div>
+
+          <!-- Dirección + meta -->
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold text-slate-800 text-sm truncate">
+              <%= street_line(prop.address) || t(".address_unknown") %>
+            </div>
+            <div class="flex flex-wrap gap-x-3 gap-y-0.5 mt-1 text-xs text-slate-400">
+              <% if prop.surface_area.to_i > 0 %>
+                <span><%= prop.surface_area %> m²</span>
+              <% end %>
+              <% if prop.use.present? %>
+                <span><%= prop.use %></span>
+              <% end %>
+              <% if prop.construction_year.to_i > 0 %>
+                <span><%= prop.construction_year %></span>
+              <% end %>
+            </div>
+          </div>
+
+          <!-- RC -->
+          <span class="text-xs font-mono bg-slate-100 text-slate-400 rounded px-2 py-1 shrink-0 hidden sm:block">
+            <%= prop.rc %>
+          </span>
+
+          <!-- Chevron -->
+          <svg class="w-4 h-4 text-slate-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+          </svg>
+
+        </div>
+
+      <% end %>
+    <% end %>
+  </div>
+
+  <!-- Sin resultados tras filtrar -->
+  <div class="hidden text-center py-8 text-slate-400 text-sm"
+       data-results-filter-target="empty">
+    Ningún inmueble coincide con los filtros seleccionados.
+  </div>
+
+  <!-- ── Paginación ─────────────────────────────────────────────────── -->
+  <% if @properties.total_pages > 1 %>
+    <div class="mt-6 bg-white rounded-xl border border-slate-200 px-4 py-3">
+      <%= paginate @properties,
+            params: {
+              provincia: @provincia, municipio: @municipio, muni_code: @muni_code,
+              tipo_via: params[:tipo_via], calle: params[:calle], numero: params[:numero],
+              bloque: params[:bloque], escalera: params[:escalera],
+              planta: params[:planta], puerta: params[:puerta]
+            } %>
+    </div>
+  <% end %>
+
+</div>

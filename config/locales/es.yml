@@ -1,0 +1,156 @@
+es:
+  app:
+    name: "Catastro Plus"
+    tagline: "Datos públicos de vivienda en España"
+    default_title: "Catastro Plus – Consulta tu vivienda"
+    meta_description: "Consulta datos catastrales, estimación de precio y ayudas de vivienda disponibles para cualquier inmueble de España."
+    back_link: "← Nueva búsqueda"
+
+  layouts:
+    application:
+      footer_html: >
+        Datos de <a href="https://www.catastro.hacienda.gob.es" class="underline" target="_blank">Catastro DGC</a>,
+        <a href="https://www.infosubvenciones.es" class="underline" target="_blank">BDNS</a>,
+        <a href="https://www.mivau.gob.es/vivienda/alquila-bien-es-tu-derecho/serpavi" class="underline" target="_blank">SERPAVI</a> y
+        <a href="https://datos.gob.es" class="underline" target="_blank">MITMA</a>.
+        Las estimaciones de precio son orientativas y no constituyen valoración oficial.
+
+  searches:
+    index:
+      page_title: "Catastro Plus – Consulta tu vivienda"
+      heading: "Consulta tu vivienda"
+      subheading: "Datos catastrales, estimación de precio y ayudas disponibles."
+      subheading_sources: "Información oficial de Catastro, Ministerio de Vivienda y BDNS."
+      tabs:
+        by_address: "Buscar por dirección"
+        by_rc: "Buscar por referencia catastral"
+      form:
+        labels:
+          provincia: "Provincia"
+          municipio: "Municipio"
+          tipo_via: "Tipo vía"
+          calle: "Nombre de la vía"
+          numero: "Número *"
+          rc: "Referencia catastral"
+        placeholders:
+          provincia_blank: "Selecciona provincia..."
+          municipio_blank: "Selecciona municipio..."
+          calle: "Solo el nombre: Quevedo, Gran Vía…"
+          numero: "1"
+          rc: "Ej: 9872023VH5797S0001WX"
+        hints:
+          calle: 'Sin "Calle", "Avenida", etc. — eso va en el selector de la izquierda.'
+          rc: "20 caracteres. Puedes encontrarla en el recibo del IBI o en la escritura del inmueble."
+        via_types:
+          - ["Calle", "CL"]
+          - ["Avenida", "AV"]
+          - ["Paseo", "PO"]
+          - ["Plaza", "PZ"]
+          - ["Camino", "CM"]
+          - ["Carretera", "CR"]
+          - ["Ronda", "RD"]
+          - ["Travesía", "TR"]
+          - ["Urbanización", "UR"]
+          - ["Otro", "OT"]
+        submit: "Consultar vivienda"
+        submit_rc: "Consultar por RC"
+      features:
+        cadastral:
+          title: "Datos catastrales"
+          description: "Superficie construida, año, uso y referencia catastral oficial."
+        price:
+          title: "Estimación de precio"
+          description: "Precio orientativo de venta y alquiler según datos del municipio."
+        subsidies:
+          title: "Ayudas disponibles"
+          description: "Convocatorias activas de rehabilitación y alquiler en tu provincia."
+
+    results:
+      page_title: "Resultados de búsqueda – Catastro Plus"
+      heading: "Se han encontrado varios inmuebles"
+      select_prompt: "Selecciona el inmueble que deseas consultar."
+      address_unknown: "Dirección no disponible"
+      floor_label: "Planta %{floor}"
+      door_label: "Puerta %{door}"
+
+    show:
+      page_title: "RC %{rc} – Catastro Plus"
+      sections:
+        cadastral:
+          heading: "Datos catastrales"
+          source_note: "Fuente: Sede Electrónica del Catastro (datos no protegidos)"
+        price:
+          heading: "Estimación de precio"
+          sale:
+            label: "Precio de venta estimado"
+            range: "Rango: %{min} – %{max}"
+            source: "Basado en precios MITMA %{year} T%{quarter}"
+            source_no_quarter: "Basado en precios MITMA %{year}"
+          rent:
+            label: "Alquiler mensual de referencia"
+            range: "Rango: %{min} – %{max}"
+            source: "Basado en SERPAVI %{year}"
+          ipv_adjusted: "Ajustado con IPV INE hasta %{quarter} (%{sign}%{pct}%% desde datos base)"
+          disclaimer_html: >
+            <strong>Estimación orientativa.</strong> El rango de venta refleja la diferencia entre vivienda nueva y usada según datos MITMA;
+            el de alquiler corresponde a los percentiles P25–P75 de SERPAVI para el municipio.
+            No constituye valoración oficial ni tasación.
+            Para una valoración precisa consulta el
+            <a href="%{url}" target="_blank" class="underline font-medium">Valor de Referencia del Catastro</a>
+            o solicita una tasación homologada.
+        trend:
+          heading: "Evolución histórica del precio"
+          source_note: "Últimos 15 años · Venta: MITMA (datos trimestrales) · Alquiler: SERPAVI (datos anuales)"
+          sale_series: "Venta (€/m²)"
+          rent_series: "Alquiler (€/m²/mes)"
+          sale_axis: "€/m² venta"
+          rent_axis: "€/m²/mes alquiler"
+        subsidies:
+          heading: "Ayudas disponibles en tu provincia"
+          source_note: "Fuente: Base de Datos Nacional de Subvenciones (BDNS)"
+          amount_label: "Importe:"
+          deadline_label: "Plazo:"
+          region_label: "Ámbito:"
+          view_link: "Ver ayuda →"
+          filtered_note: "Resultados filtrados por términos de vivienda y rehabilitación en %{province}."
+          all_bdns_link: "Ver todas las ayudas en BDNS →"
+          empty: "No se han encontrado convocatorias activas de vivienda en este momento para %{province}."
+          manual_search: "Buscar ayudas manualmente en BDNS →"
+      cadastral_labels:
+        rc: "Referencia catastral"
+        address: "Dirección"
+        surface_area: "Superficie construida"
+        surface_area_value: "%{value} m²"
+        use: "Uso principal"
+        construction_year: "Año de construcción"
+        building_type: "Coef. de participación"
+        staircase: "Escalera"
+        postal_code: "Código postal"
+        municipality: "Municipio"
+        province: "Provincia"
+        reference_value_link: "Consultar Valor de Referencia oficial del Catastro →"
+        reference_value_note: "El Valor de Referencia es el precio de mercado oficial calculado por Hacienda para este inmueble."
+        catastro_link: "Ver ficha completa en Catastro →"
+        catastro_link_note: "Datos de superficie, construcciones, histórico y más."
+      hints:
+        rc: "Código único de 20 caracteres que identifica un inmueble en el Catastro. Lo encontrarás en el recibo del IBI o en la escritura."
+        surface_area: "Metros cuadrados totales construidos, incluyendo tabiques y muros. No coincide necesariamente con la superficie útil habitable."
+        use: "Clasificación catastral del destino principal del inmueble según el Catastro (Residencial, Industrial, Comercial…)."
+        building_type: "Porcentaje de participación de este inmueble en los gastos comunes del edificio, establecido en la escritura de división horizontal."
+        construction_year: "Año en que fue construido el inmueble según los datos del Catastro. Puede diferir del año de reforma o rehabilitación."
+      price_source_note: "%{area} m² × "
+      price_source_mitma: "precio medio de transacción (MITMA)"
+      price_source_serpavi: "precio de alquiler de referencia (SERPAVI)"
+      price_source_separator: " y "
+
+    errors:
+      blank_provincia: "Selecciona una provincia."
+      blank_municipio: "Selecciona un municipio."
+      blank_calle: "Escribe el nombre de la vía."
+      blank_numero: "Escribe el número."
+      catastro_prefix: "Catastro no encontró resultados: %{detail}"
+      catastro_not_found: "No se encontraron inmuebles. Intenta una nueva búsqueda."
+      catastro_timeout: "La sede del Catastro no ha respondido a tiempo. Inténtalo de nuevo en unos segundos."
+      property_not_found: "No se pudo obtener información de la referencia catastral %{rc}."
+      invalid_rc: "La referencia catastral debe tener exactamente 20 caracteres."
+      rc_not_found: "No se ha encontrado ningún inmueble con la referencia catastral %{rc}."

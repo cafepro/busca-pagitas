@@ -1,0 +1,154 @@
+<turbo-frame id="subsidy-detail-<%= @num_conv %>">
+  <% if @detail %>
+  <div class="mt-3 pt-3 border-t border-slate-100 space-y-3 text-sm">
+
+    <!-- Estado + tipo -->
+    <%
+      # Determine deadline status from the parsed date, not from the unreliable
+      # `abierto` API field (which returns false even for future relative deadlines).
+      parsed_fin = helpers.send(:format_bdns_date, @detail[:fecha_fin]) rescue nil
+      deadline_date = begin
+        raw = @detail[:fecha_fin].to_s
+        if raw.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+          Date.parse(raw)
+        elsif (m = raw.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\b/))
+          Date.new(m[3].to_i, m[2].to_i, m[1].to_i)
+        end
+      rescue
+        nil
+      end
+      deadline_known = deadline_date.present?
+      deadline_open  = deadline_known && deadline_date >= Date.today
+    %>
+    <div class="flex flex-wrap gap-2 items-center">
+      <% if deadline_known %>
+        <% if deadline_open %>
+          <span class="inline-flex items-center gap-1 text-xs font-medium bg-green-50 text-green-700 border border-green-200 rounded-full px-2.5 py-0.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block"></span>
+            Plazo abierto hasta <%= parsed_fin %>
+          </span>
+        <% else %>
+          <span class="inline-flex items-center gap-1 text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 rounded-full px-2.5 py-0.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+            Plazo finalizado el <%= parsed_fin %>
+          </span>
+        <% end %>
+      <% end %>
+      <% if @detail[:tipo].present? %>
+        <span class="text-xs text-slate-500"><%= @detail[:tipo] %></span>
+      <% end %>
+    </div>
+
+    <!-- Fechas -->
+    <% if @detail[:fecha_inicio].present? || @detail[:fecha_fin].present? %>
+    <div class="flex gap-4 text-xs text-slate-500">
+      <% if @detail[:fecha_inicio].present? %>
+        <span>Inicio: <strong class="text-slate-700"><%= format_bdns_date(@detail[:fecha_inicio]) %></strong></span>
+      <% end %>
+      <% if @detail[:fecha_fin].present? %>
+        <span>Fin: <strong class="text-slate-700"><%= format_bdns_date(@detail[:fecha_fin]) %></strong></span>
+      <% end %>
+    </div>
+    <% end %>
+
+    <!-- Presupuesto -->
+    <% if @detail[:presupuesto].to_f > 0 %>
+    <div class="text-xs text-slate-500">
+      Presupuesto total:
+      <strong class="text-slate-700">
+        <%= number_to_currency(@detail[:presupuesto], unit: "€", separator: ",", delimiter: ".", format: "%n %u") %>
+      </strong>
+    </div>
+    <% end %>
+
+    <!-- Beneficiarios -->
+    <% if @detail[:beneficiarios].any? %>
+    <div>
+      <p class="text-xs font-medium text-slate-500 mb-1">Beneficiarios elegibles</p>
+      <ul class="space-y-0.5">
+        <% @detail[:beneficiarios].each do |b| %>
+          <li class="text-xs text-slate-700 flex gap-1.5 items-start">
+            <span class="text-slate-300 mt-0.5">›</span><%= b.downcase.capitalize %>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+    <% end %>
+
+    <!-- Finalidad -->
+    <% if @detail[:finalidad].present? %>
+    <div>
+      <p class="text-xs font-medium text-slate-500 mb-0.5">Finalidad</p>
+      <p class="text-xs text-slate-700"><%= @detail[:finalidad] %></p>
+    </div>
+    <% end %>
+
+    <!-- Instrumentos -->
+    <% if @detail[:instrumentos].any? %>
+    <div>
+      <p class="text-xs font-medium text-slate-500 mb-1">Tipo de ayuda</p>
+      <div class="flex flex-wrap gap-1">
+        <% @detail[:instrumentos].each do |i| %>
+          <span class="text-xs bg-slate-100 text-slate-600 rounded px-2 py-0.5"><%= i.downcase.capitalize %></span>
+        <% end %>
+      </div>
+    </div>
+    <% end %>
+
+    <!-- Fondos -->
+    <% if @detail[:fondos].any? %>
+    <div class="flex flex-wrap gap-1">
+      <% @detail[:fondos].each do |f| %>
+        <span class="text-xs bg-blue-50 text-blue-600 border border-blue-100 rounded px-2 py-0.5"><%= f %></span>
+      <% end %>
+    </div>
+    <% end %>
+
+    <!-- Bases reguladoras -->
+    <% if @detail[:bases_titulo].present? %>
+    <div>
+      <p class="text-xs font-medium text-slate-500 mb-0.5">Bases reguladoras</p>
+      <% if @detail[:bases_url].present? %>
+        <a href="<%= @detail[:bases_url] %>" target="_blank" rel="noopener"
+           class="text-xs text-blue-600 hover:underline break-words">
+          <%= @detail[:bases_titulo] %> ↗
+        </a>
+      <% else %>
+        <p class="text-xs text-slate-700"><%= @detail[:bases_titulo] %></p>
+      <% end %>
+    </div>
+    <% end %>
+
+    <!-- Sede electrónica -->
+    <% if @detail[:sede_url].present? %>
+    <a href="<%= @detail[:sede_url] %>" target="_blank" rel="noopener"
+       class="inline-flex items-center gap-1.5 text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 rounded-lg px-3 py-1.5 transition-colors">
+      Solicitar ayuda ↗
+    </a>
+    <% end %>
+
+    <!-- Documentos -->
+    <% if @detail[:documentos].any? %>
+    <div>
+      <p class="text-xs font-medium text-slate-500 mb-1">Documentos</p>
+      <ul class="space-y-1">
+        <% @detail[:documentos].each do |doc| %>
+          <li>
+            <a href="https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=<%= doc[:id] %>"
+               target="_blank" rel="noopener"
+               class="text-xs text-blue-600 hover:underline flex gap-1.5 items-start">
+              <span class="shrink-0 mt-0.5">📄</span><%= doc[:nombre] %>
+            </a>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+    <% end %>
+
+  </div>
+  <% else %>
+  <div class="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-400">
+    No se pudieron cargar los detalles de esta convocatoria.
+  </div>
+  <% end %>
+</turbo-frame>
